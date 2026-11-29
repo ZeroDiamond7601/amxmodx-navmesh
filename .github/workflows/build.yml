@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: debian:bookworm-slim
+
     steps:
       - name: Install 32-bit Build Dependencies
         run: |
@@ -34,12 +35,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: navmesh-linux-i386
-          path: |
-            build/navmesh_amxx_i386.so
+          path: build/navmesh_amxx_i386.so
+          if-no-files-found: error
 
   build-windows:
     name: Build Windows (Win32)
     runs-on: windows-latest
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -52,30 +54,117 @@ jobs:
         run: |
           $output = cmake --build build --config Release 2>&1
           $output | Out-File -FilePath build.log -Encoding utf8
+
           if ($LASTEXITCODE -ne 0) {
             $errs = $output | Select-String "error C|fatal error|FAILED" -Context 1,1
+
             foreach ($e in $errs) {
               $clean = $e.ToString().Replace("`r", "").Replace("`n", " ")
               Write-Host "::error title=MSVC Error::$clean"
             }
+
             Get-Content build.log -Tail 100 | Write-Host
             exit 1
           }
+
+          $output | Write-Host
 
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: navmesh-windows-x86
-          path: |
-            build/Release/navmesh_amxx.dll
+          path: build/Release/navmesh_amxx.dll
+          if-no-files-found: error
+
+  build-pawn:
+    name: Build AMXX Plugins
+    runs-on: ubuntu-latest
+
+    env:
+      AMXX_VERSION: 1.10.0.5490
+      AMXX_BUILD: 5490
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install 32-bit Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libc6-i386 lib32stdc++6
+
+      - name: Download AMXX Compiler
+        run: |
+          mkdir -p amxx
+
+          curl --fail --location --retry 3 \
+            "https://github.com/alliedmodders/amxmodx/releases/download/${AMXX_VERSION}/amxmodx-1.10.0-git${AMXX_BUILD}-base-linux.tar.gz" \
+            -o amxx.tar.gz
+
+          tar -xzf amxx.tar.gz -C amxx
+
+      - name: Compile Pawn Plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ROOT="$GITHUB_WORKSPACE"
+
+          mkdir -p "$ROOT/compiled"
+
+          cd "$ROOT/amxx/addons/amxmodx/scripting"
+
+          chmod +x amxxpc
+
+          export LD_LIBRARY_PATH="$PWD:${LD_LIBRARY_PATH:-}"
+
+          shopt -s nullglob
+          sources=("$ROOT"/scripting/*.sma)
+
+          if [ ${#sources[@]} -eq 0 ]; then
+            echo "::error::No Pawn source files found"
+            exit 1
+          fi
+
+          for file in "${sources[@]}"; do
+            name=$(basename "$file" .sma)
+
+            echo "::group::Compiling $name.sma"
+
+            if ! ./amxxpc "$file" \
+              -i"$PWD/include" \
+              -i"$ROOT/scripting/include" \
+              -o"$ROOT/compiled/$name.amxx"; then
+
+              echo "::error::Failed to compile $name.sma"
+              exit 1
+            fi
+
+            if [ ! -s "$ROOT/compiled/$name.amxx" ]; then
+              echo "::error::Compiler did not produce $name.amxx"
+              exit 1
+            fi
+
+            echo "Successfully compiled $name.amxx"
+            echo "::endgroup::"
+          done
+
+      - name: Upload Pawn Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: navmesh-pawn
+          path: compiled/*.amxx
+          if-no-files-found: error
 
   release:
     name: Create GitHub Release
-    needs: [build-linux, build-windows]
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/1.')
+    needs: [build-linux, build-windows, build-pawn]
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+
     permissions:
       contents: write
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -92,13 +181,22 @@ jobs:
           name: navmesh-windows-x86
           path: release_pkg/
 
+      - name: Download Pawn Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: navmesh-pawn
+          path: release_pkg/plugins/
+
       - name: Prepare Package
         run: |
           mkdir -p release_pkg/scripting/include
-          cp scripting/include/navmesh.inc release_pkg/scripting/include/
-          cp scripting/navmesh_test.sma release_pkg/scripting/
+
+          cp -a scripting/include/. release_pkg/scripting/include/
+          cp scripting/*.sma release_pkg/scripting/
           cp README.md release_pkg/
-          cd release_pkg && zip -r ../navmesh_amxx_release.zip .
+
+          cd release_pkg
+          zip -r ../navmesh_amxx_release.zip .
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
