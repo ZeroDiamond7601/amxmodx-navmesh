@@ -210,7 +210,7 @@ native bsp_get_visible_leaf_count(leaf_index);
  * @param hitNormal Optional output array for surface normal vector
  * @return          1 if hit occurred, 0 if line is clear
  */
-native bsp_trace_line(const Float:start[3], const Float:end[3], Float:hitPos[3] = Float:{0.0, 0.0, 0.0}, Float:hitNormal[3] = Float:{0.0, 0.0, 0.0});
+native bsp_trace_line(const Float:start[3], const Float:end[3], Float:hitPos[3] = {0.0, 0.0, 0.0}, Float:hitNormal[3] = {0.0, 0.0, 0.0});
 
 /**
  * Traces a line (Hull 0) against world geometry and retrieves the impacted surface texture.
@@ -235,7 +235,7 @@ native bsp_trace_line_ex(const Float:start[3], const Float:end[3], Float:hitPos[
  * @param hitNormal Optional output array for surface normal vector
  * @return          1 if hit occurred, 0 if line is clear
  */
-native bsp_trace_hull(const Float:start[3], const Float:end[3], hull_type, Float:hitPos[3] = Float:{0.0, 0.0, 0.0}, Float:hitNormal[3] = Float:{0.0, 0.0, 0.0});
+native bsp_trace_hull(const Float:start[3], const Float:end[3], hull_type, Float:hitPos[3] = {0.0, 0.0, 0.0}, Float:hitNormal[3] = {0.0, 0.0, 0.0});
 
 /**
  * Traces a collision hull (0-3) against world geometry and retrieves the impacted surface texture.
@@ -513,7 +513,7 @@ native nav_get_contents(const Float:origin[3]) = bsp_get_contents;
  * @param color         Optional output RGB vector (0.0 to 255.0 per channel)
  * @return              1 if hit a valid lightmapped surface, 0 otherwise
  */
-native bsp_get_point_light(const Float:start[3], const Float:end[3], &Float:brightness, Float:color[3] = Float:{0.0, 0.0, 0.0});
+native bsp_get_point_light(const Float:start[3], const Float:end[3], &Float:brightness, Float:color[3] = {0.0, 0.0, 0.0});
 
 /**
  * Samples lightmap illumination on a specific face at a 3D surface point.
@@ -524,7 +524,7 @@ native bsp_get_point_light(const Float:start[3], const Float:end[3], &Float:brig
  * @param color         Optional output RGB vector (0.0 to 255.0 per channel)
  * @return              1 on success, 0 on failure
  */
-native bsp_get_face_light(face_index, const Float:point[3], &Float:brightness, Float:color[3] = Float:{0.0, 0.0, 0.0});
+native bsp_get_face_light(face_index, const Float:point[3], &Float:brightness, Float:color[3] = {0.0, 0.0, 0.0});
 
 /**
  * Classifies a texture name into an engine material type.
