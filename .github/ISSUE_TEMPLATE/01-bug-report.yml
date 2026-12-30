@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a build failure, crash, unexpected Pawn result or other regression.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For incorrect routes, collision or visibility on a specific map, use the map or route form.
+        Reports are public. Remove credentials, server addresses, player identifiers and private logs.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Build or installation
+        - Module loading or map change
+        - Pawn API or callbacks
+        - BSP or NAV loading
+        - Pathfinding or async jobs
+        - Performance or stability
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Build and environment
+      description: Include the release or commit, OS and architecture. For server issues include game, engine, Metamod and AMXX versions. For build issues include the compiler and CMake versions.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from the smallest setup that shows the issue. Include commands or a short Pawn example.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+      description: What did you expect, what happened instead and how often does it repeat?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Diagnostic evidence
+      description: Paste the relevant sanitized error lines and any last known working version.
+      render: text

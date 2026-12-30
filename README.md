@@ -1,342 +1,161 @@
-# NavMesh Core - AMX Mod X Navigation System
+# NavMesh Core
 
-[![CI & Build](https://github.com/ZeroDiamond7601/amxmodx-navmesh/actions/workflows/build.yml/badge.svg)](https://github.com/ZeroDiamond7601/amxmodx-navmesh/actions)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Platform](https://img.shields.io/badge/Platform-Debian%20%7C%20Linux%20%7C%20Windows%20(x86)-brightgreen.svg)]()
-[![Compatibility](https://img.shields.io/badge/AMXX-1.8.x%20--%201.10.x%20%7C%20ReHLDS-orange.svg)]()
+[![CI and build](https://github.com/ZeroDiamond7601/amxmodx-navmesh/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ZeroDiamond7601/amxmodx-navmesh/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/ZeroDiamond7601/amxmodx-navmesh?label=release)](https://github.com/ZeroDiamond7601/amxmodx-navmesh/releases)
+[![License GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C)](CMakeLists.txt)
 
-**NavMesh Core** is a high-performance C++ module for **AMX Mod X** (GoldSrc / Counter-Strike 1.6 / Counter-Strike: Condition Zero). It provides direct, memory-mapped access to GoldSrc **`.bsp`** maps (Version 30) and Counter-Strike **`.nav`** navigation meshes (Versions 4 & 5), featuring ultra-fast collision tracing, spatial partitioning, and full **A\* pathfinding** with portal smoothing.
+**BSP queries and NAV pathfinding for AMX Mod X.** Pawn plugins can inspect GoldSrc maps and request routes in Counter-Strike 1.6 and Condition Zero.
 
----
+**[Download](https://github.com/ZeroDiamond7601/amxmodx-navmesh/releases)** · [Install](#installation) · [Pawn API](scripting/include/navmesh.inc) · [Demo](scripting/navmesh_test.sma) · [Roadmap](docs/implementation-sequence.md) · [Documentation](docs/README.md)
 
-## Features
+## Try a route
 
-### GoldSrc BSP Engine (`.bsp`)
-* **Direct Lump Parsing:** Reads and caches GoldSrc BSP lumps (Planes, Nodes, Clipnodes, Leaves, Models, Visibility, Textures, Texinfo, Faces, Vertices, Edges, Surfedges, Marksurfaces, Entities, Lighting) directly in memory with strict bounds safety.
-* **Exact Ray & Hull Tracing:** Supports exact Hull 0 (Point / Bullets) and Hulls 1-3 (Player standing, crouch, large hull) raycasting against world geometry and brush models (`*1`, `*2`, doors, breakables).
-* **Surface Lightmap & Illumination Sampling:** Samples exact luxel lighting along arbitrary rays or at 3D face coordinates with bilinear interpolation across the 16-unit lightmap grid, returning both scalar brightness and full RGB channels.
-* **Material Classification & Texture Flags:** Automatically parses and classifies surfaces into physical engine material types (`MAT_CONCRETE`, `MAT_METAL`, `MAT_WOOD`, `MAT_VENT`, `MAT_GRATE`, `MAT_TILE`, `MAT_SLOSH`, `MAT_GLASS`, `MAT_FLESH`, etc.) and detects transparency, fluid, sky, and animated texture flags.
-* **Face Polygon Vertices Extraction:** Extracts ordered 3D world polygon vertices for any face in the map via surfedge/edge index chains.
-* **Worldspawn Metadata:** Direct extraction of environment skybox prefix (`skyname`), map title, and referenced WAD files.
-* **Leaf Marksurfaces & Spatial Partitions:** Queries the faces touching any leaf via marksurfaces indices.
-* **Entity Target Graphs:** High-speed lookup of entity linkages by `target` and `targetname` attributes.
-* **Visibility & Audibility Engine:** PVS (Potentially Visible Set) and PAS (Potentially Audible Set) decompressed bitmasks, direct point-to-point visibility and audibility checks, and visible leaf count queries.
-* **Map Geometry & Bounds:** Fast access to world bounds, leaf bounding boxes, contents codes, ambient audio levels, planes, and node/leaf counts.
-* **Entity & Texture Metadata:** Key-value property lookups on BSP entities and texture dimension queries.
+With the [demo installed](#installation), join a map with matching BSP and NAV files. While alive, aim at a walkable spot across a doorway and type these commands in chat.
 
-### Navigation Mesh System (`.nav`)
-* **Format Compatibility:** Fully parses Counter-Strike 1.6 / Condition Zero `.nav` files (Magic `0xFEEDFACE`, Versions 4 and 5).
-* **Bilinear Quad Elevation:** Calculates exact ground elevation at any `(x, y)` coordinate inside an area quad using 4-corner bilinear interpolation.
-* **Spatial Grid:** Uniform 2D hash grid (cell size 300 units) providing O(1) spatial queries for nearest area lookups.
-* **Tactical Data:** Access to hiding spots (cover, sniper spots), approach areas, encounter paths, and named map places (e.g. `"BombsiteA"`, `"TSpawn"`).
-* **Ladder Support:** Automatically extracts and links `func_ladder` entities from the BSP into the navigation graph.
+| Command | What to look for |
+| --- | --- |
+| `/navinfo` | Check the loaded navigation data before requesting a route. |
+| `/navpath` | The synchronous request draws the returned path in green and reports segment count and length. |
+| `/navasync` | The background request returns a task ID. Look for the blue route when the result arrives. |
 
-### A* Pathfinding Engine
-* **Portal Waypoints:** Uses portal boundaries between adjacent areas so calculated paths route cleanly through doorways instead of blindly aiming for area centers.
-* **Custom Traversal Costs:** Supports options to avoid crouching, avoid jumping, or prefer paths with cover.
-* **Line-of-Sight Smoothing:** Optional string-pulling optimization that checks line-of-sight against BSP geometry to remove redundant waypoints.
-* **Active Path Handles:** High-performance path instance management exposed directly to AMXX Pawn scripting.
-* **Asynchronous Offloaded Pathfinding:** Non-blocking worker threads handle multi-route A* calculations and dispatch results via event forwards (`nav_on_path_computed`).
+**How to read the route** · This diagram illustrates a path that stops short of the goal.
 
----
-
-## Directory Structure
-
-```text
-amxmodx-navmesh/
-├── .github/
-│   └── workflows/
-│       └── build.yml               # Debian container & Windows CI workflow
-├── sdk/                            # Self-contained AMXX / Metamod / HLSDK headers
-│   ├── amxmodx/
-│   ├── metamod/
-│   └── hlsdk/
-├── src/
-│   ├── math/
-│   │   └── vector3.h               # Vector math library
-│   ├── bsp/
-│   │   ├── bsp_types.h             # GoldSrc BSP v30 lump definitions
-│   │   ├── bsp_file.h / .cpp       # BSP loader and ray casting engine
-│   │   ├── bsp_entity.h / .cpp     # Map entity parsing
-│   │   └── wad_file.h / .cpp       # WAD3 archive reader
-│   ├── nav/
-│   │   ├── nav_types.h             # Navigation mesh constants and structs
-│   │   ├── nav_area.h / .cpp       # Area quad elevation and connections
-│   │   ├── nav_grid.h / .cpp       # Spatial uniform 2D grid
-│   │   ├── nav_path.h / .cpp       # A* Pathfinding engine
-│   │   ├── nav_file.h / .cpp       # .nav file parser and serializer
-│   │   ├── nav_generator.h / .cpp  # Mesh generation algorithms
-│   │   └── async_pathfinder.h / .cpp # Asynchronous threaded pathfinder
-│   └── amxx/
-│       ├── amxx_api.h / .cpp       # Module lifecycle and exports
-│       ├── amxx_bsp_natives.cpp    # BSP Pawn natives
-│       └── amxx_nav_natives.cpp    # NAV Pawn natives
-├── scripting/
-│   ├── include/
-│   │   └── navmesh.inc             # Pawn include file with documentation
-│   └── navmesh_test.sma            # Example test plugin
-├── CMakeLists.txt                  # Modular CMake configuration
-├── Makefile                        # Linux direct Makefile
-├── .gitignore
-├── LICENSE
-└── README.md
+```mermaid
+flowchart LR
+    A["Player position"] --> B["Doorway"] --> C["Last returned point"]
+    C -. "Remaining gap" .-> D["Requested crosshair target"]
+    classDef path fill:#dcfce7,stroke:#15803d,color:#14532d
+    classDef goal fill:#fef3c7,stroke:#b45309,color:#78350f
+    class A,B,C path
+    class D goal
 ```
 
----
+Compare the last returned point with the requested target before treating a route as complete. If the two differ unexpectedly, [report a map or route failure](https://github.com/ZeroDiamond7601/amxmodx-navmesh/issues/new?template=02-map-route.yml) with the coordinates and travel direction.
+
+## Current functionality
+
+| Area | Available in this checkout |
+| --- | --- |
+| [BSP](src/bsp) | Version 30 map loading, entities, geometry, contents, ray and hull queries, potential visibility and audibility, lighting and surface data |
+| [NAV](src/nav) | Versions 4 and 5, areas, spatial queries, directed connections, hiding spots, ladders and pathfinding |
+| [Pawn bindings](src/amxx) | Synchronous and worker-based path requests, path handles, map queries and completion forwards |
+| [Demo plugin](scripting/navmesh_test.sma) | Map loading, manual async polling and in-game inspection commands |
+
+**Known limitations.** Check which map files are selected when game directories contain identical names. Static BSP traces and potential visibility alone cannot establish live movement clearance or actual sight. See the [loading](docs/navigation/phases/n01-loading-validation.md), [collision](docs/navigation/phases/n02-bsp-contents-collision.md) and [routing](docs/navigation/phases/n04-pathfinding-smoothing.md) plans for the proposed fixes.
+
+## Planned work
+
+The design calls for one Metamod-enabled AMXX module with portable BSP and NAV services, a shared runtime, autonomous NPCs that preserve player slots and optional learning from aggregate player observations. Pawn scripts would define game modes. These features are planned. The current module configuration uses [AMXX lifecycle callbacks](src/moduleconfig.h).
+
+Start with the [architecture](docs/architecture/layered-architecture.md), [navigation roadmap](docs/navigation/roadmap.md) and [NPC roadmap](docs/npc/architecture.md). The [delivery sequence](docs/implementation-sequence.md) explains dependencies across the 23 phases. The [tracker](docs/implementation-status.md) records acceptance work separately from existing code.
+
+## Requirements
+
+- A GoldSrc server with AMX Mod X and the appropriate 32-bit module binary for Windows x86 or Linux i386.
+- A matching BSP and NAV file for route testing. Place them in the active game's maps directory, for example `cstrike/maps/de_dust2.bsp` and `cstrike/maps/de_dust2.nav`.
+- For the optional demo, the AMXX compiler, standard includes, Fakemeta and the matching NavMesh include.
 
 ## Installation
 
-1. Download the latest release from the [GitHub Releases](https://github.com/ZeroDiamond7601/amxmodx-navmesh/releases) page:
-   * **Linux Module:** `navmesh_amxx_i386.so` (Compiled in Debian Bookworm with static libstdc++)
-   * **Windows Module:** `navmesh_amxx.dll`
-2. Copy the module binary to your server:
-   * `cstrike/addons/amxmodx/modules/navmesh_amxx_i386.so` (Linux)
-   * `cstrike/addons/amxmodx/modules/navmesh_amxx.dll` (Windows)
-3. Open `cstrike/addons/amxmodx/configs/modules.ini` and add:
-   ```ini
-   navmesh
-   ```
-4. Copy `scripting/include/navmesh.inc` to your compiler's `include/` directory.
-5. Restart your server.
+1. Obtain the appropriate binary from [Releases](https://github.com/ZeroDiamond7601/amxmodx-navmesh/releases) or build it below. Use the matching include and plugin version.
+2. In the active game directory, copy `navmesh_amxx.dll` on Windows or `navmesh_amxx_i386.so` on Linux into `addons/amxmodx/modules/`.
+3. Add a line containing `navmesh` to `addons/amxmodx/configs/modules.ini`. Copy [navmesh.inc](scripting/include/navmesh.inc) into the Pawn compiler's include directory.
+4. For the demo, compile [navmesh_test.sma](scripting/navmesh_test.sma) or use its matching packaged plugin. Place `navmesh_test.amxx` in `addons/amxmodx/plugins/` and add its filename to `addons/amxmodx/configs/plugins.ini`.
+5. Restart the server. Check `amxx modules`, `amxx plugins` and the map-load messages. With the demo enabled, use `/navinfo` in chat, then try `/navpath` and `/navasync`.
 
----
+If no areas appear, check the BSP and NAV load messages separately. The demo loads the BSP first so the NAV loader can use its ladder data. If async results never arrive, check that the completion pump is running.
 
-## Building from Source
+## Building from source
 
-### CMake Build Options
+Use CMake 3.15 or newer with a C++17 toolchain. Run commands from the repository root. The [CMake project](CMakeLists.txt) builds the static core and enables the AMXX module by default. The [build workflow](.github/workflows/build.yml) also shows Pawn compilation and packaging.
 
-| Option | Default | Description |
-| :--- | :--- | :--- |
-| `BUILD_AMXX_MODULE` | `ON` | Compiles the AMX Mod X server binary (`navmesh_amxx`) |
+### Linux i386
 
-### Linux (Debian / Ubuntu x86)
+On Debian or Ubuntu with multilib support, install the build tools and configure the module.
 
-```bash
-# 1. Install 32-bit compilation dependencies
-sudo dpkg --add-architecture i386
-sudo apt-get update
-sudo apt-get install -y gcc-multilib g++-multilib cmake make
-
-# 2. Build the AMXX module
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release -j$(nproc)
-
-# Output binary:
-# build/navmesh_amxx_i386.so
+```sh
+sudo apt-get install gcc-multilib g++-multilib cmake make
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
 ```
 
-### Windows (MSVC)
+Expected module path is `build/navmesh_amxx_i386.so`.
 
-Open **Developer Command Prompt for Visual Studio** or PowerShell:
+### Windows x86
+
+Use a Visual Studio installation with the C++ desktop workload and Win32 tools.
 
 ```powershell
-# 1. Configure CMake
-cmake -B build -A Win32
-
-# 2. Compile the Release build
+cmake -S . -B build -A Win32
 cmake --build build --config Release
-
-# Output binary:
-# build\Release\navmesh_amxx.dll
 ```
 
----
+Expected module path is `build/Release/navmesh_amxx.dll`.
 
-## Pawn API Overview (`navmesh.inc`)
+### Portable core
 
-### BSP Functions
-```pawn
-// Map loading & status
-native bsp_load_map(const mapname[]);
-native bsp_is_loaded();
+To build just the portable library, use a separate build directory.
 
-// Visibility & Audibility (PVS & PAS)
-native bsp_get_leaf(const Float:origin[3]);
-native bsp_check_vis(leaf_a, leaf_b);
-native bsp_check_pas(leaf_a, leaf_b);
-native bsp_is_point_visible(const Float:ptA[3], const Float:ptB[3]);
-native bsp_is_point_audible(const Float:ptA[3], const Float:ptB[3]);
-native bsp_get_pvs_size();
-native bsp_get_leaf_pvs(leaf_index, buffer[], maxlen);
-native bsp_get_leaf_pas(leaf_index, buffer[], maxlen);
-native bsp_get_visible_leaf_count(leaf_index);
-
-// Collision & Tracing
-native bsp_trace_line(const Float:start[3], const Float:end[3], Float:hitPos[3] = Float:{0.0,0.0,0.0}, Float:hitNormal[3] = Float:{0.0,0.0,0.0});
-native bsp_trace_line_ex(const Float:start[3], const Float:end[3], Float:hitPos[3], Float:hitNormal[3], texture[], maxlen);
-native bsp_trace_hull(const Float:start[3], const Float:end[3], hull_type, Float:hitPos[3] = Float:{0.0,0.0,0.0}, Float:hitNormal[3] = Float:{0.0,0.0,0.0});
-native bsp_trace_hull_ex(const Float:start[3], const Float:end[3], hull_type, Float:hitPos[3], Float:hitNormal[3], texture[], maxlen);
-native bsp_trace_texture(const Float:start[3], const Float:end[3], texture[], maxlen);
-native bsp_trace_wall(const Float:start[3], const Float:end[3], hull_type);
-native bsp_trace_model(model_idx, const Float:start[3], const Float:end[3], hull_type);
-native bsp_get_ground(const Float:start[3], Float:out[3], Float:max_drop = 2000.0);
-native bsp_get_contents(const Float:origin[3]);
-
-// World, Leaves & Geometry
-native bsp_get_world_bounds(Float:mins[3], Float:maxs[3]);
-native bsp_get_leaf_bounds(leaf_index, Float:mins[3], Float:maxs[3]);
-native bsp_get_leaf_contents(leaf_index);
-native bsp_get_leaf_ambient(leaf_index, channel);
-native bsp_get_leaf_count();
-native bsp_get_node_count();
-native bsp_get_plane_count();
-native bsp_get_face_count();
-native bsp_get_plane(plane_index, Float:normal[3], &Float:dist, &type);
-
-// Textures & Surfaces
-native bsp_get_texture_count();
-native bsp_get_texture_name(texture_index, name[], maxlen);
-native bsp_get_texture_size(texture_index, &width, &height);
-native bsp_find_texture(const name[]);
-native BSPMaterialType:bsp_get_surface_material(const texture_name[]);
-native BSPMaterialType:bsp_trace_material(const Float:start[3], const Float:end[3], texture[] = "", maxlen = 0);
-native bsp_get_texture_flags(texture_index, &flags = 0, &is_transparent = 0, &is_fluid = 0, &is_sky = 0, &is_animated = 0);
-
-// Illumination & Lightmaps
-native bsp_get_point_light(const Float:start[3], const Float:end[3], &Float:brightness, Float:color[3] = Float:{0.0,0.0,0.0});
-native bsp_get_face_light(face_index, const Float:point[3], &Float:brightness, Float:color[3] = Float:{0.0,0.0,0.0});
-
-// Geometry & Polygons
-native bsp_get_face_vertex_count(face_index);
-native bsp_get_face_polygon(face_index, Float:output[][3], max_vertices);
-native bsp_get_leaf_face_count(leaf_index);
-native bsp_get_leaf_faces(leaf_index, faces[], max_faces);
-
-// Worldspawn Metadata
-native bsp_get_skyname(output[], maxlen);
-native bsp_get_map_title(output[], maxlen);
-native bsp_get_wad_list(output[], maxlen);
-
-// Entities & Submodels
-native bsp_get_entity_count(const classname[] = "");
-native bsp_get_entity_origin(const classname[], target_index, Float:output[3]);
-native bsp_get_entity_key(entity_index, const key[], value[], maxlen);
-native bsp_find_entity_by_key(const key[], const value[], start_index = 0);
-native bsp_get_brush_model(const classname[], target_index, Float:out_mins[3], Float:out_maxs[3]);
-native bsp_find_entities_by_target(const target[], output[], max_found);
-native bsp_find_entities_by_targetname(const targetname[], output[], max_found);
-native bsp_get_entity_target(entity_index, output[], maxlen);
-native bsp_get_entity_targetname(entity_index, output[], maxlen);
-native bsp_get_model_count();
-native bsp_get_model_bounds(model_index, Float:mins[3], Float:maxs[3]);
-native bsp_get_model_origin(model_index, Float:origin[3]);
-native bsp_get_entities(const classname[], Float:output[], max_found);
+```sh
+cmake -S . -B build-core -DBUILD_AMXX_MODULE=OFF
+cmake --build build-core --target nav_core --config Release
 ```
 
-### NavMesh & Pathfinding Functions
-```pawn
-native nav_load(const mapname[] = "");
-native nav_unload();
-native nav_is_loaded();
-native nav_get_area_count();
-native nav_get_area_by_id(area_id);
-native nav_get_area_id(area_index);
-native nav_get_nearest_area(const Float:pos[3], Float:max_dist = 1000.0);
-native nav_get_area_at_point(const Float:pos[3], Float:max_z_delta = 40.0);
-native nav_get_area_center(area_index, Float:center[3]);
-native nav_get_area_extent(area_index, Float:mins[3], Float:maxs[3]);
-native Float:nav_get_area_z(area_index, Float:x, Float:y);
-native nav_get_area_flags(area_index);
-native nav_is_point_in_area(area_index, const Float:pos[3], Float:max_z_delta = 40.0);
-native nav_get_closest_point(area_index, const Float:pos[3], Float:closest[3]);
-native Float:nav_get_distance_to_area(area_index, const Float:pos[3]);
-native nav_get_adjacent_count(area_index, NavDirType:direction);
-native nav_get_adjacent_area(area_index, NavDirType:direction, adj_index);
-native nav_is_connected(area_a, area_b, direction = -1);
-native nav_get_place_name(area_index, output[], maxlen);
-native nav_get_hiding_spot_count(area_index);
-native nav_get_hiding_spot(area_index, spot_index, Float:pos[3], &flags);
-native nav_get_ladder_count();
-native nav_get_ladder_info(ladder_index, Float:top[3], Float:bottom[3], &Float:length, &Float:width, &direction);
+## Pawn usage
 
-// Pathfinding
-native nav_build_path(const Float:start[3], const Float:goal[3], &path_id, flags = NAV_PATH_DEFAULT);
-native nav_build_path_async(const Float:start[3], const Float:goal[3], flags = NAV_PATH_DEFAULT);
-native nav_process_async();
-native nav_path_get_segment_count(path_id);
-native nav_path_get_point(path_id, segment_index, Float:pos[3]);
-native nav_path_get_area(path_id, segment_index);
-native NavTraverseType:nav_path_get_how(path_id, segment_index);
-native Float:nav_path_get_length(path_id);
-native nav_path_get_point_along(path_id, Float:dist, Float:pos[3]);
-native nav_path_destroy(path_id);
-native nav_path_clear_all();
-```
+The following example reads the area count from an already loaded mesh. For startup and explicit loading, see [the demo](scripting/navmesh_test.sma).
 
-### Forwards
-```pawn
-forward nav_on_map_loaded(bsp_loaded, nav_loaded, area_count);
-forward nav_on_path_computed(task_id, path_id, Float:length, success);
-```
-
----
-
-## Example Usage
-
-### Synchronous Pathfinding
 ```pawn
 #include <amxmodx>
-#include <fakemeta>
 #include <navmesh>
 
 public plugin_init()
 {
-    register_plugin("Nav Example", "1.0", "Author");
-    register_clcmd("say /path", "Cmd_Path");
+    register_plugin("NAV status", "1.0", "Example")
+    register_srvcmd("nav_status", "ShowNavStatus")
 }
 
-public Cmd_Path(id)
+public ShowNavStatus()
 {
-    new Float:start[3], Float:goal[3];
-    pev(id, pev_origin, start);
-
-    // Set goal 500 units away
-    goal[0] = start[0] + 500.0;
-    goal[1] = start[1] + 500.0;
-    goal[2] = start[2];
-
-    new pathId = 0;
-    if (nav_build_path(start, goal, pathId, NAV_PATH_SMOOTH))
+    if (!nav_is_loaded())
     {
-        new count = nav_path_get_segment_count(pathId);
-        new Float:length = nav_path_get_length(pathId);
-        client_print(id, print_chat, "Path found! Waypoints: %d, Length: %.1f units", count, length);
-
-        for (new i = 0; i < count; i++)
-        {
-            new Float:wp[3];
-            nav_path_get_point(pathId, i, wp);
-            // Process waypoint...
-        }
-
-        nav_path_destroy(pathId);
+        server_print("No navigation mesh loaded")
+        return PLUGIN_HANDLED
     }
-    return PLUGIN_HANDLED;
+
+    server_print("Navigation areas %d", nav_get_area_count())
+    return PLUGIN_HANDLED
 }
 ```
 
-### Asynchronous Offloaded Pathfinding
-```pawn
-// Queue non-blocking pathfinding job on background worker thread
-new taskId = nav_build_path_async(start, goal, NAV_PATH_SMOOTH);
+| Task | Pawn calls |
+| --- | --- |
+| Load the current map by name | `bsp_load_map`, then `nav_load` |
+| Request a path immediately | `nav_build_path`, then inspect the returned handle |
+| Request background work | Save the task ID from `nav_build_path_async` and match it in `nav_on_path_computed` |
+| Inspect and release a path | `nav_path_get_segment_count`, `nav_path_get_point`, `nav_path_destroy` |
 
-// Fired on the main server thread when worker completes:
-public nav_on_path_computed(task_id, path_id, Float:length, success)
-{
-    if (!success || !path_id)
-        return;
+For the current AMXX setup, arrange one per-frame call to `nav_process_async()` as shown in the demo. Avoid duplicate polling when the demo already provides it. Release owned paths after use. The global clear operation affects other consumers too.
 
-    new count = nav_path_get_segment_count(path_id);
-    server_print("Async path computed: %d waypoints, %.1f units", count, length);
+## Community and support
 
-    // Process waypoints and destroy handle
-    nav_path_destroy(path_id);
-}
-```
+Search [existing issues](https://github.com/ZeroDiamond7601/amxmodx-navmesh/issues) first. Choose the form that fits your report.
 
----
+| Form | Useful details |
+| --- | --- |
+| [Report a bug](https://github.com/ZeroDiamond7601/amxmodx-navmesh/issues/new?template=01-bug-report.yml) | Module and host versions, steps to reproduce and sanitized errors |
+| [Report a map or route failure](https://github.com/ZeroDiamond7601/amxmodx-navmesh/issues/new?template=02-map-route.yml) | Map revision, start, goal, actual endpoint, hull and obstacles |
+| [Propose a feature](https://github.com/ZeroDiamond7601/amxmodx-navmesh/issues/new?template=03-feature-proposal.yml) | Use case, expected behavior and a way to verify it |
 
-## License
+Keep credentials, player identifiers and private logs out of public reports. Share only fixtures you have permission to redistribute.
 
-This project is licensed under the [GNU General Public License v3.0](LICENSE).
-Portions based on AMX Mod X SDK, Metamod, and ReGameDLL.
+## Development and testing
+
+[Build from source](#building-from-source) · [Contribution guide](CONTRIBUTING.md) · [Pull request checklist](.github/PULL_REQUEST_TEMPLATE.md) · [Changelog](CHANGELOG.md)
+
+Read [Contributing](CONTRIBUTING.md) for review expectations, the [source layout](docs/architecture/source-layout.md) for current and proposed paths, and [testing and replay](docs/testing/testing-replay.md) for planned verification. The first development stage pairs [NPC feasibility](docs/npc/phases/00-feasibility.md) with [map validation](docs/navigation/phases/n01-loading-validation.md).
+
+## License and acknowledgments
+
+Distributed under the [GNU General Public License v3.0](LICENSE). The project uses the AMX Mod X, Metamod and Half-Life SDKs and credits ReGameDLL. See the [bundled dependencies](sdk) for their respective notices.

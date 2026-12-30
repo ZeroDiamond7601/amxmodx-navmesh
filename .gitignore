@@ -1,11 +1,25 @@
-# Build artifacts
+# CMake and local build trees
 build/
+/build-*/
+cmake-build-*/
 bin/
 out/
 Release/
 Debug/
+RelWithDebInfo/
+MinSizeRel/
 x64/
 Win32/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+CMakeUserPresets.json
+/Testing/
+/build.ninja
+/.ninja_deps
+/.ninja_log
 
 # Compiled objects & libraries
 *.obj
@@ -19,6 +33,45 @@ Win32/
 *.a
 *.exe
 nav_cli
+*.pch
+*.dmp
+
+# Pawn compiler outputs and local copies of CI downloads
+*.amxx
+/compiled/
+/scripting/compiled/
+/amxx/
+/amxx.tar.gz
+
+# Release staging and archive produced by .github/workflows/build.yml
+/release_pkg/
+/navmesh_amxx_release.zip
+
+# Local game installs, maps and private server data.
+# Keep synthetic and redistributable fixtures in tests/fixtures/ visible.
+/local/
+/cstrike/
+/czero/
+/valve/
+/maps/
+/server/
+/learning-data/
+/replays/
+/benchmark-results/
+/*.bsp
+/*.nav
+/*.wad
+/*.dem
+
+# Local configuration and signing material
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.local.ini
+*.local.cfg
 
 # Reference repositories (cloned during development)
 references/
@@ -26,6 +79,8 @@ references/
 # IDE files
 .vs/
 .vscode/
+.idea/
+.cache/
 *.vcxproj.user
 *.vcxproj.filters
 *.sln.docstates

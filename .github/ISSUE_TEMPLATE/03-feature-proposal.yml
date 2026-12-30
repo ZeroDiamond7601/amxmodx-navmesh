@@ -1,0 +1,40 @@
+name: Feature proposal
+description: Propose a capability, API improvement or design experiment.
+title: "[Proposal] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [delivery sequence](https://github.com/ZeroDiamond7601/amxmodx-navmesh/blob/main/docs/implementation-sequence.md) for related plans.
+        You can describe a use case without knowing its phase number.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who needs this and why?
+      description: Describe a concrete server, authoring or development task and the current limitation.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior
+      description: Describe the smallest useful change. Include alternatives or a Pawn usage example if helpful.
+    validations:
+      required: true
+  - type: input
+    id: phase
+    attributes:
+      label: Related phase, milestone or issue
+      placeholder: "For example, N4.2 or NPC 3.2"
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How would we verify it?
+      description: Give a starting condition, an action and an observable outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and fallback
+      description: Mention existing plugins, data formats, performance or privacy concerns. What should happen when the feature is disabled or unavailable?

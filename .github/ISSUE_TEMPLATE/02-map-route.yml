@@ -1,0 +1,60 @@
+name: Map or route failure
+description: Reproduce an incorrect path, floor, collision, visibility result or map query.
+title: "[Map] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share coordinates and a short reproduction first. Only attach fixtures you have permission to redistribute.
+        Keep commercial map files, private server data and player identities out of the report.
+  - type: input
+    id: map
+    attributes:
+      label: Map and revision
+      description: Include game directory, map name and BSP or NAV revision, size or fingerprint if known.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Module and host
+      description: Give the module release or commit, OS, engine, game DLL and AMXX versions where applicable.
+    validations:
+      required: true
+  - type: dropdown
+    id: query
+    attributes:
+      label: Query type
+      options:
+        - Synchronous path
+        - Asynchronous path
+        - Area lookup or connectivity
+        - Collision, support or contents
+        - Visibility, sound or surface
+        - Other map query
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction and world state
+      description: Give the command or native, flags, travel direction and hull or stance. Mention doors, moving platforms, blockers and whether the query used static data or a live server.
+      placeholder: |
+        Command or native
+        Start or sample point (X, Y, Z)
+        Requested goal or trace end (X, Y, Z)
+        Hull, flags and relevant world changes
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected result and actual endpoint
+      description: Include the returned point, area, contact or error where available. For a route, say whether the final point reaches the requested goal.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Supporting evidence
+      description: A redacted screenshot, small synthetic fixture or comparison of both directions can help isolate the failure.

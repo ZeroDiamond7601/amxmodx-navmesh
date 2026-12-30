@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Installation and demo
+    url: https://github.com/ZeroDiamond7601/amxmodx-navmesh/blob/main/README.md#installation
+    about: Check module placement, the Pawn include and demo commands.
+  - name: Documentation and roadmap
+    url: https://github.com/ZeroDiamond7601/amxmodx-navmesh/blob/main/docs/README.md
+    about: Explore the architecture, planned features and milestone tracker.
