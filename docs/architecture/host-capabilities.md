@@ -12,11 +12,11 @@ Use unknown, experimental, verified, failed and unsupported states. Only verifie
 
 ## Hook audit
 
-1. Compare [module configuration](../../src/moduleconfig.h#L31), [current callbacks](../../src/amxx/amxx_api.cpp#L77), SDK tables and actual binary exports. Verify pre/post table, signature, calling convention, return value, original result access and required thread.
+1. Compare [module configuration](../../src/moduleconfig.h#L31), [current callbacks](../../src/amxx/amxx_api.cpp#L188), SDK tables and actual binary exports. Verify pre/post table, signature, calling convention, return value, original result access and required thread.
 2. For each Metamod observer verify the explicit ignored result on normal, invalid-input, unavailable-service and teardown paths using the [result contract](../../sdk/metamod/meta_api.h#L92). Require independent authorization and trials for any operation that changes the original outcome.
 3. Record a trace with a neighboring plugin on each side of the module. Compare original call count, results before and after, runtime identity and frame sequence. Repeat with no demo, repeated polling, partial startup, alternate detach order and map change inside delivery.
 4. Establish the legal forward registration window, valid ID range including zero, failure sentinel and float transport. Exercise a precompiled plugin, an optional-native consumer with a missing capability and a consumer removed while callbacks are pending. Test pause separately from unload.
-5. Verify individual owner retirement before supporting persistent scoped callbacks. Collective [AMXX shutdown](../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L2604) alone cannot prove individual lifetime. Where unavailable restrict that feature to a verified pull model with current-owner validation or disable it.
+5. Verify individual owner retirement before supporting persistent scoped callbacks. Collective [AMXX shutdown](../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L2608) alone cannot prove individual lifetime. Where unavailable restrict that feature to a verified pull model with current-owner validation or disable it.
 
 ## Command and physics trials
 

@@ -4,7 +4,7 @@ Route Metamod activation and Pawn load requests through the same resolver and sn
 
 [Back to the NAV and BSP roadmap](../roadmap.md#goal-and-sequence) · [NPC Phase 1 handoff](../../npc/phases/01-navigation.md#current-execution-paths)
 
-**Planning only.** This plan describes proposed behavior based on source inspection. The fixtures, interface changes, and acceptance runs below are future work.
+**Tested on Windows x86.** Live checks include replacement with 32 requests outstanding, strict denial before publication and cache-disabled path delivery. See the [automated matrix](../../testing/stage-0-automation.md) and [host report](../../testing/stage-0-results.md) for scope and outstanding platform checks. [N1.1 baseline results](../../testing/stage-0-baseline.md#n11-loader-baseline) cover the original selection and failure behavior. See [N1.2 file selection](../../testing/stage-0-baseline.md#n12-map-selection-and-identity) and [N1.3 BSP validation](../../testing/stage-0-baseline.md#n13-bsp-candidate-validation).
 
 ## Outcome
 
@@ -16,16 +16,16 @@ Suppose both `cstrike/maps` and `czero/maps` contain a map called `arena`. A CS 
 
 | Source | Current behavior and consequence |
 | --- | --- |
-| [BSP natives](../../../src/amxx/amxx_bsp_natives.cpp) and [NAV natives](../../../src/amxx/amxx_nav_natives.cpp) | `FindMapBSP` prefers `cstrike`, while `FindMapNAV` prefers `czero`. Each checks for an extension substring. The NAV native copies the name into a fixed buffer. A missing candidate can become a guessed fallback path. |
-| [Module lifecycle](../../../src/amxx/amxx_api.cpp) and [module configuration](../../../src/moduleconfig.h) | Conditional server activation loads relative `maps/` paths directly. The default configuration declares AMXX callbacks. The [demo](../../../scripting/navmesh_test.sma) explicitly loads BSP, then NAV. Verify which paths run in each build. |
-| [BSP loader](../../../src/bsp/bsp_file.cpp) | File and memory loads unload the current object first. Parsed lump pointers refer into owned bytes. Fixed records use integer division for counts. Some invalid optional lumps become unavailable without a structured reason. Memory loads lack a filename. |
-| [NAV loader](../../../src/nav/nav_file.cpp) | Reads NAV v4/v5 and a stored BSP size. Some collection counts reach `reserve` before the remaining bytes are checked. Grid initialization and ID resolution precede publication. `PostLoad` resolves pointers but does not reject missing required targets. |
+| [BSP natives](../../../src/amxx/amxx_bsp_natives.cpp) and [NAV natives](../../../src/amxx/amxx_nav_natives.cpp) | Both use the [shared resolver](../../../src/core/io/map_source.cpp). A missing or ambiguous source fails before the native drains workers or clears handles. |
+| [Module lifecycle](../../../src/amxx/amxx_api.cpp) and [module configuration](../../../src/moduleconfig.h) | The default build uses AMXX callbacks. The combined probe observes activation without loading a second copy. The [demo](../../../scripting/navmesh_test.sma) explicitly loads BSP, then NAV. Verify which paths run in each build. |
+| [BSP loader](../../../src/bsp/bsp_file.cpp) | Disk and memory loads share a [candidate validator](../../../src/bsp/loading/validation.cpp). Failed BSP replacements preserve the active views and report a reason. Memory loads accept an optional logical name. |
+| [NAV loader](../../../src/nav/nav_file.cpp) | Reads NAV v4/v5 and a stored BSP size. The candidate parser bounds allocations and resolves required references before indexing. See the [test guide](../../testing/stage-0-automation.md). |
 | [NAV grid](../../../src/nav/nav_grid.cpp) and [area records](../../../src/nav/nav_types.h) | The ID map assigns entries by ID. Duplicate IDs can obscure earlier areas. Coordinates become grid dimensions and indices. Validate both before building the grid. |
-| [Path manager](../../../src/nav/async_pathfinder.cpp) and [route storage](../../../src/nav/nav_path.h) | Worker jobs use the global BSP and NAV. Path segments hold area and ladder pointers. NAV reload clears active paths, while BSP reload can rebuild ladders without equivalent handle invalidation. |
+| [Path manager](../../../src/nav/async_pathfinder.cpp) and [route storage](../../../src/nav/nav_path.h) | Worker jobs use the global BSP and NAV. Path segments hold area and ladder pointers. Both loaders validate and prepare ladders before retiring the active generation. |
 
 ## Proposed load contract
 
-Keep `bsp_load_map(name)`, `nav_load(name = "")`, `nav_unload()`, loaded queries, and `nav_on_map_loaded(bsp_loaded, nav_loaded, area_count)` compatible with [navmesh.inc](../../../scripting/include/navmesh.inc). Add an internal paired load for callers requiring both files. Decide on a public paired native after the compatibility tests. Two existing Pawn calls remain two separate transactions.
+Keep `bsp_load_map(name)`, `nav_load(name = "")`, `nav_unload()`, loaded queries, and `nav_on_map_loaded(bsp_loaded, nav_loaded, area_count)` compatible with [navmesh.inc](../../../scripting/include/navmesh.inc). Use `nav_load_pair(name)` when both components must commit together. Two existing Pawn calls remain two separate transactions.
 
 | Published state | Permitted operations | Restrictions |
 | --- | --- | --- |

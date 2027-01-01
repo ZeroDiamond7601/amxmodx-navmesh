@@ -24,7 +24,7 @@ N4 should explain the chosen route, its endpoint, each required crossing, and ho
 | [Reconstruction](../../../src/nav/nav_path.cpp#L201) | A failed search selects the closest visited center, backtracks at most 10,000 areas, and appends the original goal anyway. A nonempty chain is accepted without proving it reaches the start. Portal half-width is discarded. |
 | [Smoothing](../../../src/nav/nav_path.cpp#L242) | Routes of more than three segments can skip intervening points using a point ray raised by 18 units. A false trace result or fraction of at least 0.99 is accepted. Missing floor, posture, and mandatory actions are not checked. |
 | [NavPath](../../../src/nav/nav_path.h#L21) and [distance accessors](../../../src/nav/nav_path.cpp#L21) | Validity means a nonempty segment list. Length and interpolation traverse the waypoint vector. Segments can retain map-owned area and ladder pointers. |
-| [Pawn request](../../../src/amxx/amxx_nav_natives.cpp#L506) and [async worker](../../../src/nav/async_pathfinder.cpp#L119) | Both consume a boolean plus a nonempty path. The worker inserts a handle before callback delivery. Neither route interface identifies partial progress, cost policy, or geometry validation level. |
+| [Pawn request](../../../src/amxx/amxx_nav_natives.cpp#L427) and [async worker](../../../src/nav/async_pathfinder.cpp#L125) | Both consume a boolean plus a nonempty path. The worker inserts a handle before callback delivery. Neither route interface identifies partial progress, cost policy, or geometry validation level. |
 
 ## Proposed route contract
 
@@ -137,7 +137,7 @@ Keep geometry, permission, and preference separate. Only edges that passed the r
 
 ### N4.8 — Benchmark ALT and verify delivery
 
-**Relevant files:** [landmark proposal](../modern-techniques.md#route-search-and-maintenance), [async manager](../../../src/nav/async_pathfinder.cpp), [Pawn bindings](../../../src/amxx/amxx_nav_natives.cpp#L506), [public path API](../../../scripting/include/navmesh.inc#L888).
+**Relevant files:** [landmark proposal](../modern-techniques.md#route-search-and-maintenance), [async manager](../../../src/nav/async_pathfinder.cpp), [Pawn bindings](../../../src/amxx/amxx_nav_natives.cpp#L427), [public path API](../../../scripting/include/navmesh.inc#L888).
 
 - Compare zero, admissible geometric, and directed ALT landmark bounds. Test disconnected landmarks and sparse IDs. Use optimistic costs that include every legal shortcut. Skip undefined distance differences. A cheaper learned edge or newly enabled link requires a still-valid bound, a rebuild, or immediate fallback to zero.
 - Key tables by graph and cost floor dependencies under N1. Benchmark preprocessing, peak memory, expansions, and median and tail latency with cold and warm tables. Retain baseline search if acceleration fails to justify its footprint.

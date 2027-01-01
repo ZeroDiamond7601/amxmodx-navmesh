@@ -1,5 +1,14 @@
 #pragma once
 
+#ifdef NAVMESH_HOST_PROBE
+#include <chrono>
+#include <cstddef>
+struct AsyncSample {
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point queued{}, started{}, finished{};
+    std::size_t depth = 0;
+};
+#endif
 #include <vector>
 #include <queue>
 #include <mutex>
@@ -10,6 +19,10 @@
 #include "nav_path.h"
 
 struct AsyncPathRequest {
+#ifdef NAVMESH_HOST_PROBE
+    AsyncSample sample;
+#endif
+    uint32_t generation;
     int taskId;
     Vector3 start;
     Vector3 goal;
@@ -17,6 +30,9 @@ struct AsyncPathRequest {
 };
 
 struct AsyncPathResult {
+#ifdef NAVMESH_HOST_PROBE
+    AsyncSample sample;
+#endif
     int taskId;
     int pathId;
     float length;
@@ -27,6 +43,7 @@ class AsyncPathManager {
 public:
     static AsyncPathManager& Get();
 
+    uint32_t Generation() const { return m_generation.load(); }
     void Initialize();
     void Shutdown();
     void ClearQueue();
@@ -34,6 +51,9 @@ public:
 
     int EnqueueRequest(const Vector3& start, const Vector3& goal, int flags = 0);
     void ProcessCompleted();
+#ifdef NAVMESH_HOST_PROBE
+    void ReportTiming();
+#endif
 
 private:
     AsyncPathManager();

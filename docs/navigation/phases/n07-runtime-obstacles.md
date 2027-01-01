@@ -16,13 +16,13 @@ N7 owns current passage conditions, action availability, reservations, and route
 
 | Source | Observation and consequence |
 | --- | --- |
-| [BSP entity queries](../../../src/bsp/bsp_file.h#L51) and [Pawn bindings](../../../src/amxx/amxx_bsp_natives.cpp#L1327) | Classname, target, targetname, and brush model queries describe file records. A BSP entity index cannot identify a live entity after spawning, destruction, or slot reuse. |
-| [World and model traces](../../../src/bsp/bsp_file.cpp#L1023) | World traces use model zero. A selected model trace receives a model index and coordinates without a live entity pose. Neither query follows a player-built barricade. |
+| [BSP entity queries](../../../src/bsp/bsp_file.h#L58) and [Pawn bindings](../../../src/amxx/amxx_bsp_natives.cpp#L1264) | Classname, target, targetname, and brush model queries describe file records. A BSP entity index cannot identify a live entity after spawning, destruction, or slot reuse. |
+| [World and model traces](../../../src/bsp/bsp_file.cpp#L920) | World traces use model zero. A selected model trace receives a model index and coordinates without a live entity pose. Neither query follows a player-built barricade. |
 | [Seeded flood fill](../../../src/nav/nav_generator.cpp#L744) | A local helper combines world and selected brush traces while skipping trigger classes. Its generation-time filter cannot express a moving support, a locked door, or a non-solid hazard. |
-| [Ladder binding](../../../src/nav/nav_file.cpp#L407) | Ladder endpoints come from BSP model bounds and nearby areas. A later obstruction at a mount or dismount has no live update path. |
+| [Ladder binding](../../../src/nav/nav_file.cpp#L496) | Ladder endpoints come from BSP model bounds and nearby areas. A later obstruction at a mount or dismount has no live update path. |
 | [Path expansion](../../../src/nav/nav_path.cpp#L145) and [smoothing](../../../src/nav/nav_path.cpp#L242) | Search reads static adjacency and area penalties. Smoothing checks the world only. No live restriction is tested along the final leg, inside one area, or across skipped portals. |
-| [Async manager](../../../src/nav/async_pathfinder.cpp#L91) | Workers read shared map data. Results have no obstacle revision or affected-crossing list. A door can change during a search without a map reload. |
-| [Module configuration](../../../src/moduleconfig.h#L31) and [conditional callbacks](../../../src/amxx/amxx_api.cpp#L77) | The configured AMXX lifecycle does not establish a live obstacle registry. Verify the actual frame and entity hooks before promising automatic tracking. |
+| [Async manager](../../../src/nav/async_pathfinder.cpp#L97) | Workers read shared map data. Results have no obstacle revision or affected-crossing list. A door can change during a search without a map reload. |
+| [Module configuration](../../../src/moduleconfig.h#L31) and [conditional callbacks](../../../src/amxx/amxx_api.cpp#L188) | The configured AMXX lifecycle does not establish a live obstacle registry. Verify the actual frame and entity hooks before promising automatic tracking. |
 
 ## Proposed runtime contract
 
@@ -101,7 +101,7 @@ Use [N3 match states](n03-nav-geometry-connectivity.md#player-learning-contract)
 
 ### N7.4 — Resolve doors, breakables, and game-mode rules
 
-**Reference points:** bundled SDK [doors](../../../sdk/hlsdk/dlls/doors.cpp#L32), [breakables](../../../sdk/hlsdk/dlls/func_break.h#L23), [toggle walls](../../../sdk/hlsdk/dlls/bmodels.cpp#L86), and [target queries](../../../src/amxx/amxx_bsp_natives.cpp#L1327). Verify behavior against the active game DLL and installed plugins.
+**Reference points:** bundled SDK [doors](../../../sdk/hlsdk/dlls/doors.cpp#L32), [breakables](../../../sdk/hlsdk/dlls/func_break.h#L23), [toggle walls](../../../sdk/hlsdk/dlls/bmodels.cpp#L86), and [target queries](../../../src/amxx/amxx_bsp_natives.cpp#L1264). Verify behavior against the active game DLL and installed plugins.
 
 | Object | Runtime checks and proposed response |
 | --- | --- |
@@ -130,7 +130,7 @@ Compare an open detour with approach, wait, interaction, crossing, and recovery 
 
 ### N7.6 — Publish restrictions and invalidate affected searches
 
-**Relevant files:** [current path builder](../../../src/nav/nav_path.cpp#L145), [completion queue](../../../src/nav/async_pathfinder.cpp#L147), [N6 delivery rules](n06-async-lifecycle.md#proposed-request-contract).
+**Relevant files:** [current path builder](../../../src/nav/nav_path.cpp#L145), [completion queue](../../../src/nav/async_pathfinder.cpp#L153), [N6 delivery rules](n06-async-lifecycle.md#proposed-request-contract).
 
 1. Publish immutable obstacle snapshots for workers. Keep engine queries, claims, and gameplay callbacks on the main thread. Apply observed hard closures before further strict use. Batch field rebuilds and soft-cost updates separately.
 2. Index dependencies by affected cells, crossings, and resources, including smoothed legs and endpoint connectors. A newly spawned object has no previous obstacle ID on a route. Its spatial overlap must still invalidate that route.

@@ -21,6 +21,8 @@ This repository contains a C++17 AMX Mod X navigation module and Pawn bindings f
 
 ## Verification and handoff
 
+Reuse the [Stage 0 runner](docs/testing/stage-0-automation.md) for loader and host changes. Start with the affected CTest cases using `py scripts/test_stage0.py --case <regex>` and inspect the saved logs before repeating a run. Use `py scripts/check_docs.py` for documentation and tracker changes. Keep live server trials in a marked disposable lab.
+
 Use the [build instructions](README.md#building-from-source), [contributor workflow](CONTRIBUTING.md) and [test strategy](docs/testing/testing-replay.md). Run checks appropriate to the change. Report platform, commands, outcomes and untested host assumptions. Keep live integration evidence separate from portable test results.
 
 Update affected plans and the tracker together when milestone state changes. Mark a milestone Verified only with its required evidence. Keep the public README accurate for installed functionality and record user-visible changes under [Unreleased](CHANGELOG.md#unreleased). For documentation moves verify file paths, heading anchors, source line ranges and tracker coverage. Follow the [release gates](docs/npc/phases/10-compatibility-release.md) before claiming packaged support.

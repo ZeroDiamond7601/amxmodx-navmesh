@@ -6,9 +6,9 @@ This tracker covers the reviewed changes to NavMesh Core. The existing BSP, NAV 
 
 | Scope | Phases | Milestones | Planned | In progress | Implemented | Tested | Verified | Blocked |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [NAV and BSP](#navigation-and-bsp) | 12 | 94 | 94 | 0 | 0 | 0 | 0 | 0 |
-| [NPC](#npc) | 11 | 92 | 92 | 0 | 0 | 0 | 0 | 0 |
-| Total | 23 | 186 | 186 | 0 | 0 | 0 | 0 | 0 |
+| [NAV and BSP](#navigation-and-bsp) | 12 | 94 | 87 | 0 | 0 | 7 | 0 | 0 |
+| [NPC](#npc) | 11 | 92 | 76 | 15 | 0 | 1 | 0 | 0 |
+| Total | 23 | 186 | 163 | 15 | 0 | 8 | 0 | 0 |
 
 ## Updating a milestone
 
@@ -31,13 +31,13 @@ Begin with [NPC 0](npc/phases/00-feasibility.md) and [N1](navigation/phases/n01-
 
 | ID | Milestone | Status | Evidence or blocker |
 | --- | --- | --- | --- |
-| [N1.1](navigation/phases/n01-loading-validation.md#n11--record-the-baseline-and-build-deterministic-fixtures) | Record the baseline and build deterministic fixtures | Planned | — |
-| [N1.2](navigation/phases/n01-loading-validation.md#n12--unify-file-selection-and-source-identity) | Unify file selection and source identity | Planned | — |
-| [N1.3](navigation/phases/n01-loading-validation.md#n13--validate-bsp-structure-before-exposing-views) | Validate BSP structure before exposing views | Planned | — |
-| [N1.4](navigation/phases/n01-loading-validation.md#n14--validate-nav-records-and-references-before-indexing) | Validate NAV records and references before indexing | Planned | — |
-| [N1.5](navigation/phases/n01-loading-validation.md#n15--publish-coherent-snapshots-and-invalidate-stale-work) | Publish coherent snapshots and invalidate stale work | Planned | — |
-| [N1.6](navigation/phases/n01-loading-validation.md#n16--report-outcomes-and-verify-pawn-compatibility) | Report outcomes and verify Pawn compatibility | Planned | — |
-| [N1.7](navigation/phases/n01-loading-validation.md#n17--validate-cache-reuse-and-cold-load-fallback) | Validate cache reuse and cold-load fallback | Planned | — |
+| [N1.1](navigation/phases/n01-loading-validation.md#n11--record-the-baseline-and-build-deterministic-fixtures) | Record the baseline and build deterministic fixtures | Tested | [Win32 fixtures and native outcomes](testing/stage-0-baseline.md#n11-loader-baseline) |
+| [N1.2](navigation/phases/n01-loading-validation.md#n12--unify-file-selection-and-source-identity) | Unify file selection and source identity | Tested | [Win32 loader and HLDS evidence](testing/stage-0-results.md#n1-loaders) · Linux pending |
+| [N1.3](navigation/phases/n01-loading-validation.md#n13--validate-bsp-structure-before-exposing-views) | Validate BSP structure before exposing views | Tested | [Win32 malformed fixtures and nine local maps](testing/stage-0-baseline.md#n13-bsp-candidate-validation) |
+| [N1.4](navigation/phases/n01-loading-validation.md#n14--validate-nav-records-and-references-before-indexing) | Validate NAV records and references before indexing | Tested | [Win32 loader and HLDS evidence](testing/stage-0-results.md#n1-loaders) · Linux pending |
+| [N1.5](navigation/phases/n01-loading-validation.md#n15--publish-coherent-snapshots-and-invalidate-stale-work) | Publish coherent snapshots and invalidate stale work | Tested | [Win32 loader and HLDS evidence](testing/stage-0-results.md#n1-loaders) · Live burst retirement passed. Linux pending |
+| [N1.6](navigation/phases/n01-loading-validation.md#n16--report-outcomes-and-verify-pawn-compatibility) | Report outcomes and verify Pawn compatibility | Tested | [Win32 loader and HLDS evidence](testing/stage-0-results.md#n1-loaders) · Linux pending |
+| [N1.7](navigation/phases/n01-loading-validation.md#n17--validate-cache-reuse-and-cold-load-fallback) | Validate cache reuse and cold-load fallback | Tested | [Win32 loader and HLDS evidence](testing/stage-0-results.md#n1-loaders) · Cache on/off passed. Linux pending |
 
 ### N2 — BSP contents and collision
 
@@ -187,22 +187,22 @@ Begin with [NPC 0](npc/phases/00-feasibility.md) and [N1](navigation/phases/n01-
 
 | ID | Milestone | Status | Evidence or blocker |
 | --- | --- | --- | --- |
-| [0.1](npc/phases/00-feasibility.md#01-prove-combined-loading-and-frame-ownership) | Prove combined loading and frame ownership | Planned | — |
-| [0.2](npc/phases/00-feasibility.md#02-prove-slot-free-creation-and-removal) | Prove slot-free creation and removal | Planned | — |
-| [0.3](npc/phases/00-feasibility.md#03-verify-model-loading-and-rendering) | Verify model loading and rendering | Planned | — |
-| [0.4](npc/phases/00-feasibility.md#04-choose-collision-and-interaction-settings) | Choose collision and interaction settings | Planned | — |
-| [0.5](npc/phases/00-feasibility.md#05-select-the-movement-integration-strategy) | Select the movement integration strategy | Planned | — |
-| [0.6](npc/phases/00-feasibility.md#06-establish-trace-and-hit-group-fidelity) | Establish trace and hit-group fidelity | Planned | — |
-| [0.7](npc/phases/00-feasibility.md#07-trace-damage-death-and-removal-ownership) | Trace damage, death and removal ownership | Planned | — |
-| [0.8](npc/phases/00-feasibility.md#08-verify-animation-attachments-and-sound) | Verify animation, attachments and sound | Planned | — |
-| [0.9](npc/phases/00-feasibility.md#09-verify-transmission-and-late-visibility) | Verify transmission and late visibility | Planned | — |
-| [0.10](npc/phases/00-feasibility.md#010-establish-an-initial-load-baseline-and-handoff) | Establish an initial load baseline and handoff | Planned | — |
-| [0.11](npc/phases/00-feasibility.md#011-audit-hook-results-with-neighboring-plugins) | Audit hook results with neighboring plugins | Planned | — |
-| [0.12](npc/phases/00-feasibility.md#012-compare-command-timing-against-player-movement) | Compare command timing against player movement | Planned | — |
-| [0.13](npc/phases/00-feasibility.md#013-establish-native-round-authority) | Establish native round authority | Planned | — |
-| [0.14](npc/phases/00-feasibility.md#014-probe-concentrated-replication-and-prediction) | Probe concentrated replication and prediction | Planned | — |
-| [0.15](npc/phases/00-feasibility.md#015-prove-owner-retirement-and-reentrant-delivery) | Prove owner retirement and reentrant delivery | Planned | — |
-| [0.16](npc/phases/00-feasibility.md#016-establish-the-authored-map-approval-path) | Establish the authored-map approval path | Planned | — |
+| [0.1](npc/phases/00-feasibility.md#01-prove-combined-loading-and-frame-ownership) | Prove combined loading and frame ownership | In progress | [Trial report](testing/stage-0-results.md#host-and-owner-lifecycle) · Live startup and rotation. Linux and detach pending. |
+| [0.2](npc/phases/00-feasibility.md#02-prove-slot-free-creation-and-removal) | Prove slot-free creation and removal | In progress | [Trial report](testing/stage-0-results.md#bodies-and-motion) · Live removal and simulated full roster. Human roster pending. |
+| [0.3](npc/phases/00-feasibility.md#03-verify-model-loading-and-rendering) | Verify model loading and rendering | In progress | [Trial report](testing/stage-0-results.md#bodies-and-motion) · Precache and assignment passed. Visual trial pending. |
+| [0.4](npc/phases/00-feasibility.md#04-choose-collision-and-interaction-settings) | Choose collision and interaction settings | In progress | [Trial report](testing/stage-0-results.md#bodies-and-motion) · Collision settings sampled. Player and brush matrix pending. |
+| [0.5](npc/phases/00-feasibility.md#05-select-the-movement-integration-strategy) | Select the movement integration strategy | In progress | [Trial report](testing/stage-0-results.md#bodies-and-motion) · Velocity and sweeps sampled. Reference course pending. |
+| [0.6](npc/phases/00-feasibility.md#06-establish-trace-and-hit-group-fidelity) | Establish trace and hit-group fidelity | In progress | [Trial report](testing/stage-0-results.md#combat-and-presentation) · Hit groups sampled. Precision withheld. |
+| [0.7](npc/phases/00-feasibility.md#07-trace-damage-death-and-removal-ownership) | Trace damage, death and removal ownership | In progress | [Trial report](testing/stage-0-results.md#combat-and-presentation) · Controlled contact only. Native damage pending. |
+| [0.8](npc/phases/00-feasibility.md#08-verify-animation-attachments-and-sound) | Verify animation, attachments and sound | In progress | [Trial report](testing/stage-0-results.md#combat-and-presentation) · Attack restart, sound and attachment sampled. Playback pending. |
+| [0.9](npc/phases/00-feasibility.md#09-verify-transmission-and-late-visibility) | Verify transmission and late visibility | In progress | [Trial report](testing/stage-0-results.md#delivery-and-load) · Packing hook installed. Visibility and late join pending. |
+| [0.10](npc/phases/00-feasibility.md#010-establish-an-initial-load-baseline-and-handoff) | Establish an initial load baseline and handoff | In progress | [Trial report](testing/stage-0-results.md#delivery-and-load) · Measured queue, worker and dispatch delays. Population runs pending. |
+| [0.11](npc/phases/00-feasibility.md#011-audit-hook-results-with-neighboring-plugins) | Audit hook results with neighboring plugins | Tested | [Trial report](testing/stage-0-results.md#host-and-owner-lifecycle) · Win32 neighbor in both orders, 151 frames each. Duplicate rejected. |
+| [0.12](npc/phases/00-feasibility.md#012-compare-command-timing-against-player-movement) | Compare command timing against player movement | In progress | [Trial report](testing/stage-0-results.md#bodies-and-motion) · Command grouping passed. Player comparison pending. |
+| [0.13](npc/phases/00-feasibility.md#013-establish-native-round-authority) | Establish native round authority | In progress | [Trial report](testing/stage-0-results.md#round-and-placement-authority) · Forced restart and two empty-server waves passed. Competitive round cases pending. |
+| [0.14](npc/phases/00-feasibility.md#014-probe-concentrated-replication-and-prediction) | Probe concentrated replication and prediction | In progress | [Trial report](testing/stage-0-results.md#delivery-and-load) · Cluster and dispersed trials. Prediction pending. |
+| [0.15](npc/phases/00-feasibility.md#015-prove-owner-retirement-and-reentrant-delivery) | Prove owner retirement and reentrant delivery | In progress | [Trial report](testing/stage-0-results.md#host-and-owner-lifecycle) · Float, reentry and live listener pause/resume passed. Scoped unload pending. |
+| [0.16](npc/phases/00-feasibility.md#016-establish-the-authored-map-approval-path) | Establish the authored-map approval path | In progress | [Trial report](testing/stage-0-results.md#round-and-placement-authority) · Strict fixture and live denial passed. N2/N3 and operator approval pending. |
 
 ### Phase 1 — Shared navigation and route correctness
 

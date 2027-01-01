@@ -16,7 +16,7 @@ Use a player-style knife and one optional rifle to measure combat parity. The cl
 
 | Source | Consequence for Phase 5 |
 | --- | --- |
-| [Module hooks](../../../src/moduleconfig.h#L31) and [AMXX lifecycle](../../../src/amxx/amxx_api.cpp#L12) | The current module registers navigation and BSP services. Prove combat callback access and actual event order for the combined module's NPC services on both server builds. |
+| [Module hooks](../../../src/moduleconfig.h#L31) and [AMXX lifecycle](../../../src/amxx/amxx_api.cpp#L65) | The current module registers navigation and BSP services. Prove combat callback access and actual event order for the combined module's NPC services on both server builds. |
 | [Entity lifecycle](02-entity-lifecycle.md#proposed-ownership-and-state-contract) | Phase 2 establishes entity identity, trace contact and administrative removal. Extend it with damage eligibility, lethal transitions and corpse ownership. |
 | [Movement contract](03-movement-traversal.md#proposed-controller-contract) | Consume stance, view, actual velocity, ground state and landing speed. Return weapon speed constraints and one external impulse per accepted contact. |
 | [Decision contract](04-perception-intelligence-pursuit.md#proposed-decision-contract) | An attack request contains an action ID, order revision, aim and evidence time. Acknowledge it and recheck legality at execution. |

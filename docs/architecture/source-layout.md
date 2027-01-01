@@ -6,6 +6,8 @@
 
 | Location | Current role |
 | --- | --- |
+| [src/core/io](../../src/core/io) | Portable source selection, fingerprints and optional derived cache |
+| [src/integration/engine](../../src/integration/engine) and [tests](../../tests) | Stage 0 engine trials and isolated regression tests |
 | [src/amxx](../../src/amxx) and [moduleconfig.h](../../src/moduleconfig.h) | AMXX lifecycle, native handlers, forwards and module identity |
 | [src/bsp](../../src/bsp), [src/nav](../../src/nav) and [src/math](../../src/math) | BSP queries, navigation, async pathfinding and math |
 | [scripting](../../scripting) | Pawn include and example plugin |

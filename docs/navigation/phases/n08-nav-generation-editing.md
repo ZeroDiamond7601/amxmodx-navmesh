@@ -22,11 +22,11 @@ N8 owns offline construction, review, and verification. N7 handles changing bloc
 | [Full generation](../../../src/nav/nav_generator.cpp#L228) | Generation clears the destination and prepares v5 output early. Entity and ladder seed candidates precede the upward-face fallback. A nonempty candidate list can still yield no usable ground. |
 | [Node lookup](../../../src/nav/nav_generator.cpp#L70) and [area construction](../../../src/nav/nav_generator.cpp#L118) | Rounded XY and a vertical tolerance select a node. Rectangle tests check closure, attributes and planarity. Coverage is marked during construction. Test stacked layers, failed creation and narrow strips left by the [rectangle search](../../../src/nav/nav_generator.cpp#L480). |
 | [Full expansion](../../../src/nav/nav_generator.cpp#L370) and [seeded expansion](../../../src/nav/nav_generator.cpp#L815) | Height limits and stance tests differ. Point rays can rescue a failed hull check. The same passage can receive different classifications or admit a body that cannot fit. |
-| [Grid insertion](../../../src/nav/nav_grid.cpp#L57), [drops](../../../src/nav/nav_generator.cpp#L552) and [finalization](../../../src/nav/nav_generator.cpp#L671) | An empty grid ignores insertion. Full generation queries drop destinations and builds ladders before its final grid rebuild. [Ladder attachment](../../../src/nav/nav_file.cpp#L407) uses nearby areas. A ladder count alone cannot prove connectivity. |
+| [Grid insertion](../../../src/nav/nav_grid.cpp#L57), [drops](../../../src/nav/nav_generator.cpp#L552) and [finalization](../../../src/nav/nav_generator.cpp#L671) | An empty grid ignores insertion. Full generation queries drop destinations and builds ladders before its final grid rebuild. [Ladder attachment](../../../src/nav/nav_file.cpp#L496) uses nearby areas. A ladder count alone cannot prove connectivity. |
 | [Merge pass](../../../src/nav/nav_generator.cpp#L566) and [result](../../../src/nav/nav_generator.cpp#L680) | Pairwise merges rewire edges and remove areas after initial connection counting. A nonempty mesh can report success even if a required route is absent. |
 | [Seeded fill](../../../src/nav/nav_generator.cpp#L721) and [seams](../../../src/nav/nav_generator.cpp#L960) | Existing extents and center heights guide exclusion. Side probes and center-height comparisons can connect both ways before corner smoothing. Check shared width, slope and direction again after fitting. |
-| [Editing](../../../src/nav/nav_file.cpp#L443) | Creation uses the current maximum ID plus one. Removal disconnects adjacency and updates the grid. Duplication copies attributes and place. Center deltas can infer direction. Audit other references and ID reuse after each operation. |
-| [PostLoad and Save](../../../src/nav/nav_file.cpp#L264) | Reference resolution can leave missing targets. Save emits v5, narrows place fields, caps hiding spots, approaches and per-encounter spot lists at 255, and returns without a final stream/close check. |
+| [Editing](../../../src/nav/nav_file.cpp#L537) | Creation uses the current maximum ID plus one. Removal disconnects adjacency and updates the grid. Duplication copies attributes and place. Center deltas can infer direction. Audit other references and ID reuse after each operation. |
+| [PostLoad and Save](../../../src/nav/nav_file.cpp#L349) | Reference resolution can leave missing targets. Save emits v5, narrows place fields, caps hiding spots, approaches and per-encounter spot lists at 255, and returns without a final stream/close check. |
 | [File generation](../../../src/nav/nav_generator.cpp#L690) and [batch jobs](../../../src/nav/nav_generator.cpp#L1047) | Saving follows generation completion. Jobs sharing an output directory derive names from input stems. Existing files can be reported as successful skips. Distinguish verified output from a skipped job. |
 
 ## Proposed build contract
@@ -91,7 +91,7 @@ After a split, merge, deletion or BSP change, invalidate affected matches and ap
 
 ### N8.4 — Resolve special traversal and tactical data
 
-**Relevant files** — [drop discovery](../../../src/nav/nav_generator.cpp#L534), [ladder construction](../../../src/nav/nav_file.cpp#L407), [N5 movement](n05-movement-traversal.md#proposed-movement-contract).
+**Relevant files** — [drop discovery](../../../src/nav/nav_generator.cpp#L534), [ladder construction](../../../src/nav/nav_file.cpp#L496), [N5 movement](n05-movement-traversal.md#proposed-movement-contract).
 
 - Search ledges and gaps for directed drops, jumps, vaults and climbs. Test takeoff space, swept trajectory, landing support and safe recovery. Require live physics and controller verification before enabling uncertain special actions.
 - Attach ladder approaches and exits independently by floor, facing, reach and clearance. Record unattached ends. Bind doors, breakables and teleports to N7 conditions without assuming they are permanently open.
@@ -101,7 +101,7 @@ After a split, merge, deletion or BSP change, invalidate affected matches and ap
 
 ### N8.5 — Make local repairs and edits reversible
 
-**Relevant files** — [seeded fill](../../../src/nav/nav_generator.cpp#L721), [seam fitting](../../../src/nav/nav_generator.cpp#L982), [mesh edits](../../../src/nav/nav_file.cpp#L443).
+**Relevant files** — [seeded fill](../../../src/nav/nav_generator.cpp#L721), [seam fitting](../../../src/nav/nav_generator.cpp#L982), [mesh edits](../../../src/nav/nav_file.cpp#L537).
 
 - Bound fill by region, layer, node count and time. Read a neighbor margin for seam checks. Protect authored areas outside the patch. Mark clipped frontiers incomplete for review.
 - Match actual shared intervals and compare heights along them. Recheck support and clearance after corner changes. Validate each direction independently and list every existing neighbor whose links must change.
@@ -112,7 +112,7 @@ After a split, merge, deletion or BSP change, invalidate affected matches and ap
 
 ### N8.6 — Gate publication on mesh quality
 
-**Relevant files** — [reference resolution](../../../src/nav/nav_file.cpp#L264), [N3 connectivity](n03-nav-geometry-connectivity.md), [N4 routes](n04-pathfinding-smoothing.md).
+**Relevant files** — [reference resolution](../../../src/nav/nav_file.cpp#L349), [N3 connectivity](n03-nav-geometry-connectivity.md), [N4 routes](n04-pathfinding-smoothing.md).
 
 - Block duplicate IDs, dangling required references, invalid place indices, nonfinite or degenerate geometry, unsupported floors, embedded areas and illegal enabled transitions. Distinguish same-floor overlap from legal vertical stacking.
 - Check portal width and height across the crossing, head clearance, duplicate edges, impossible actions and dangling ladder ends. Quarantine failed candidates. Report suspect one-way links separately from intentional drops.
@@ -133,7 +133,7 @@ After a split, merge, deletion or BSP change, invalidate affected matches and ap
 
 ### N8.8 — Verify export, cancellation and batch operation
 
-**Relevant files** — [writer](../../../src/nav/nav_file.cpp#L291), [file and batch generation](../../../src/nav/nav_generator.cpp#L690), [N1 cache contract](n01-loading-validation.md#derived-data-cache-contract), [N6 lifecycle](n06-async-lifecycle.md).
+**Relevant files** — [writer](../../../src/nav/nav_file.cpp#L380), [file and batch generation](../../../src/nav/nav_generator.cpp#L690), [N1 cache contract](n01-loading-validation.md#derived-data-cache-contract), [N6 lifecycle](n06-async-lifecycle.md).
 
 - Preflight every field width, count, string length and reference. Reject silent truncation. Make v4-to-v5 conversion explicit and preserve the original by default. Check encounter position quantization against the encoded byte.
 - Write a sibling temporary file, check writes, flush and close, then reload into a fresh mesh. Compare IDs, corners, flags, places, directed links and tactical records. Rebuild BSP-derived ladders and compare endpoints and route outcomes separately.

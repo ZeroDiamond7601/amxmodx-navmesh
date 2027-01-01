@@ -3,6 +3,9 @@
 #include <fstream>
 #include <cstring>
 #include <algorithm>
+#include <cmath>
+#include <memory>
+#include <unordered_set>
 
 NavMesh::NavMesh()
     : m_loaded(false), m_version(0), m_bspSize(0) {
@@ -21,6 +24,9 @@ void NavMesh::ClearLadders() {
 
 void NavMesh::Unload() {
     m_loaded = false;
+    m_source = {};
+    m_resident = 0;
+    m_trailing = 0;
     m_version = 0;
     m_bspSize = 0;
 
@@ -46,32 +52,58 @@ std::string NavMesh::GetPlaceName(uint16_t placeId) const {
 }
 
 bool NavMesh::Load(const std::string& filepath) {
-    Unload();
-
-    std::ifstream file(filepath, std::ios::binary | std::ios::ate);
-    if (!file.is_open()) return false;
-
-    std::streamsize fileSize = file.tellg();
-    if (fileSize < 16) return false;
-
-    file.seekg(0, std::ios::beg);
-    std::vector<uint8_t> buffer(static_cast<size_t>(fileSize));
-    if (!file.read(reinterpret_cast<char*>(buffer.data()), fileSize)) {
-        return false;
-    }
-
-    return LoadFromMemory(buffer.data(), buffer.size());
+    return Load(mapio::openFile(filepath));
 }
 
-bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
-    Unload();
-    if (!buffer || size < 16) return false;
+void NavMesh::Swap(NavMesh& other) noexcept {
+    using std::swap;
+    swap(m_resident, other.m_resident);
+    swap(m_trailing, other.m_trailing);
+    swap(m_loaded, other.m_loaded);
+    swap(m_source, other.m_source);
+    swap(m_version, other.m_version);
+    swap(m_bspSize, other.m_bspSize);
+    swap(m_grid, other.m_grid);
+    swap(m_areas, other.m_areas);
+    swap(m_placeNames, other.m_placeNames);
+    swap(m_ladders, other.m_ladders);
+}
 
-    size_t cursor = 0;
+bool NavMesh::LoadFromMemory(const uint8_t* data, size_t size, const std::string& name) {
+    mapio::Source source;
+    source.origin = mapio::Origin::Memory;
+    source.name = name;
+    return Parse(data, size, std::move(source));
+}
+
+bool NavMesh::Load(mapio::Input&& input) {
+    return Parse(input ? input.data.data() : nullptr, input.data.size(), std::move(input.source));
+}
+
+bool NavMesh::Parse(const uint8_t* buffer, size_t size, mapio::Source source) try {
+    NavMesh candidate;
+    m_area = 0;
+    m_offset = 0;
+    m_error = "NAV header";
+    if (!buffer || size < 16 || size > 64u * 1024 * 1024) return false;
+    size_t& cursor = m_offset;
+    size_t budget = 96u * 1024 * 1024;
+    auto admit = [&](size_t count, size_t wire, size_t cost) {
+        if (count > (size - cursor) / wire || count > budget / cost) return false;
+        budget -= count * cost;
+        return true;
+    };
+    auto coordinate = [](float n) { return std::isfinite(n) && std::abs(n) <= 131072.0f; };
+    auto point = [&](const Vector3& v) { return coordinate(v.x) && coordinate(v.y) && coordinate(v.z); };
+    std::unordered_map<uint32_t, NavArea*> ids;
+    std::unordered_set<uint32_t> spots;
+    auto& areas = candidate.m_areas;
+    auto& places = candidate.m_placeNames;
+    auto& version = candidate.m_version;
 
     #define READ_RAW(dest, bytes) \
         do { \
-            if (cursor + (bytes) > size) { Unload(); return false; } \
+            if ((bytes) > size - cursor) return false; \
             std::memcpy(&(dest), buffer + cursor, (bytes)); \
             cursor += (bytes); \
         } while (0)
@@ -80,31 +112,29 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
 
     uint32_t magic = 0;
     READ_TYPE(magic, uint32_t);
-    if (magic != NAV_MAGIC_NUMBER) {
-        Unload();
-        return false;
-    }
+    if (magic != NAV_MAGIC_NUMBER) return false;
 
-    READ_TYPE(m_version, uint32_t);
-    if (m_version < NAV_VERSION_4 || m_version > NAV_VERSION_CURRENT) {
-        // Supported CS 1.6 / CZ nav mesh versions
-        Unload();
+    READ_TYPE(version, uint32_t);
+    if (version < NAV_VERSION_4 || version > NAV_VERSION_CURRENT) {
+        m_error = "NAV version";
         return false;
     }
 
     // Read BSP size (v4+)
-    READ_TYPE(m_bspSize, uint32_t);
+    READ_TYPE(candidate.m_bspSize, uint32_t);
 
     // Read Place Directory (v5+)
-    if (m_version >= NAV_VERSION_5) {
+    if (version >= NAV_VERSION_5) {
         uint16_t placeCount = 0;
         READ_TYPE(placeCount, uint16_t);
-        m_placeNames.reserve(placeCount);
+        m_error = "place directory";
+        if (!admit(placeCount, 3, sizeof(std::string))) return false;
+        places.reserve(placeCount);
 
         for (uint16_t i = 0; i < placeCount; i++) {
             uint16_t strLen = 0;
             READ_TYPE(strLen, uint16_t);
-            if (cursor + strLen > size) { Unload(); return false; }
+            if (!strLen || strLen > 1024 || !admit(strLen, 1, 1)) return false;
 
             std::string name(reinterpret_cast<const char*>(buffer + cursor), strLen);
             cursor += strLen;
@@ -113,30 +143,36 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
             while (!name.empty() && name.back() == '\0') {
                 name.pop_back();
             }
-            m_placeNames.push_back(name);
+            if (name.empty() || name.find('\0') != std::string::npos) return false;
+            places.push_back(std::move(name));
         }
     }
 
     // Read Area count
+    m_error = "area count";
     uint32_t areaCount = 0;
     READ_TYPE(areaCount, uint32_t);
-    if (areaCount == 0 || areaCount > (size / 40)) {
-        Unload();
+    if (areaCount == 0 || areaCount > 65536 || !admit(areaCount, version == 4 ? 59 : 61, sizeof(NavArea) + 160)) {
         return false;
     }
 
-    m_areas.reserve(areaCount);
+    size_t gridRefs = 0;
+    areas.reserve(areaCount);
 
     float minX = 999999.0f, minY = 999999.0f;
     float maxX = -999999.0f, maxY = -999999.0f;
 
     for (uint32_t i = 0; i < areaCount; i++) {
         NavArea* area = new NavArea();
-        m_areas.push_back(area);
+        areas.push_back(area);
 
         uint32_t id = 0;
         READ_TYPE(id, uint32_t);
+        m_error = "area ID";
+        m_area = id;
+        if (!id || id == UINT32_MAX || !ids.emplace(id, area).second) return false;
         area->SetID(id);
+        m_error = "area bounds";
 
         uint8_t flags = 0;
         READ_TYPE(flags, uint8_t);
@@ -145,11 +181,17 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
         NavExtent extent;
         READ_RAW(extent.lo, 3 * sizeof(float));
         READ_RAW(extent.hi, 3 * sizeof(float));
+        if (!point(extent.lo) || !point(extent.hi) || extent.hi.x <= extent.lo.x ||
+            extent.hi.y <= extent.lo.y) return false;
+        gridRefs += (2 + static_cast<size_t>((extent.hi.x - extent.lo.x) / 300)) *
+                    (2 + static_cast<size_t>((extent.hi.y - extent.lo.y) / 300));
+        if (gridRefs > 2000000) return false;
         area->SetExtent(extent);
 
         float neZ = 0.0f, swZ = 0.0f;
         READ_TYPE(neZ, float);
         READ_TYPE(swZ, float);
+        if (!coordinate(neZ) || !coordinate(swZ)) return false;
         area->SetCornerHeights(neZ, swZ);
 
         minX = std::min(minX, extent.lo.x);
@@ -160,7 +202,9 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
         // 4 directions
         for (int d = 0; d < NUM_NAV_DIRECTIONS; d++) {
             uint32_t connCount = 0;
+            m_error = "adjacency";
             READ_TYPE(connCount, uint32_t);
+            if (!admit(connCount, 4, sizeof(NavConnect))) return false;
             auto& list = area->GetAdjacentList(static_cast<NavDirType>(d));
             list.reserve(connCount);
 
@@ -173,7 +217,9 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
 
         // Hiding spots
         uint8_t hidingCount = 0;
+        m_error = "hiding spot";
         READ_TYPE(hidingCount, uint8_t);
+        if (!admit(hidingCount, 17, sizeof(NavHidingSpot) + 48)) return false;
         area->GetHidingSpots().reserve(hidingCount);
 
         for (uint8_t h = 0; h < hidingCount; h++) {
@@ -183,12 +229,15 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
             READ_TYPE(hid, uint32_t);
             READ_RAW(hpos, 3 * sizeof(float));
             READ_TYPE(hflags, uint8_t);
+            if (!point(hpos) || !spots.insert(hid).second) return false;
             area->GetHidingSpots().push_back(NavHidingSpot(hid, hpos, hflags));
         }
 
         // Approach areas
         uint8_t approachCount = 0;
+        m_error = "approach";
         READ_TYPE(approachCount, uint8_t);
+        if (!admit(approachCount, 14, sizeof(NavApproachInfo))) return false;
         area->GetApproachInfo().reserve(approachCount);
 
         for (uint8_t a = 0; a < approachCount; a++) {
@@ -197,17 +246,21 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
             READ_TYPE(info.prevId, uint32_t);
             uint8_t pHow = 0;
             READ_TYPE(pHow, uint8_t);
+            if (pHow > NUM_NAV_TRAVERSE_TYPES || (info.prevId && pHow == NUM_NAV_TRAVERSE_TYPES)) return false;
             info.prevHow = static_cast<NavTraverseType>(pHow);
             READ_TYPE(info.nextId, uint32_t);
             uint8_t nHow = 0;
             READ_TYPE(nHow, uint8_t);
+            if (nHow > NUM_NAV_TRAVERSE_TYPES || (info.nextId && nHow == NUM_NAV_TRAVERSE_TYPES)) return false;
             info.nextHow = static_cast<NavTraverseType>(nHow);
             area->GetApproachInfo().push_back(info);
         }
 
         // Encounter paths
         uint32_t encounterCount = 0;
+        m_error = "encounter";
         READ_TYPE(encounterCount, uint32_t);
+        if (!admit(encounterCount, 11, sizeof(NavSpotEncounter))) return false;
         area->GetSpotEncounters().reserve(encounterCount);
 
         for (uint32_t e = 0; e < encounterCount; e++) {
@@ -215,15 +268,19 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
             READ_TYPE(enc.fromId, uint32_t);
             uint8_t fDir = 0;
             READ_TYPE(fDir, uint8_t);
+            if (fDir >= NUM_NAV_DIRECTIONS) return false;
             enc.fromDir = static_cast<NavDirType>(fDir);
 
             READ_TYPE(enc.toId, uint32_t);
             uint8_t tDir = 0;
             READ_TYPE(tDir, uint8_t);
+            if (tDir >= NUM_NAV_DIRECTIONS) return false;
             enc.toDir = static_cast<NavDirType>(tDir);
 
             uint8_t spotCount = 0;
+            m_error = "encounter spot";
             READ_TYPE(spotCount, uint8_t);
+            if (!admit(spotCount, 5, sizeof(NavSpotOrder))) return false;
             enc.spotList.reserve(spotCount);
 
             for (uint8_t s = 0; s < spotCount; s++) {
@@ -235,56 +292,88 @@ bool NavMesh::LoadFromMemory(const uint8_t* buffer, size_t size) {
                 enc.spotList.push_back(order);
             }
 
-            area->GetSpotEncounters().push_back(enc);
+            area->GetSpotEncounters().push_back(std::move(enc));
         }
 
         // Place ID (v5+)
-        if (m_version >= NAV_VERSION_5) {
+        if (version >= NAV_VERSION_5) {
             uint16_t placeId = 0;
             READ_TYPE(placeId, uint16_t);
+            m_error = "place ID";
+            if (placeId > places.size()) return false;
+            if (placeId && places[placeId-1].size() > budget) return false;
+            if (placeId) budget -= places[placeId-1].size();
             area->SetPlace(placeId);
-            area->SetPlaceName(GetPlaceName(placeId));
+            area->SetPlaceName(candidate.GetPlaceName(placeId));
         }
     }
 
     #undef READ_RAW
     #undef READ_TYPE
 
-    // Initialize spatial grid
-    m_grid.Initialize(minX, maxX, minY, maxY, 300.0f);
-    for (NavArea* area : m_areas) {
-        m_grid.AddArea(area);
+    m_error = "trailing NAV data";
+    if (size - cursor > 1024 * 1024) return false;
+    candidate.m_trailing = size - cursor;
+    if (!candidate.PostLoad(ids)) {
+        m_error = candidate.m_error;
+        m_area = candidate.m_area;
+        return false;
     }
-
-    PostLoad();
-    m_loaded = true;
+    for (auto* area : areas) {
+        m_area = area->GetID();
+        m_error = "encounter hiding reference";
+        for (const auto& enc : area->GetSpotEncounters())
+            for (const auto& spot : enc.spotList) if (!spots.count(spot.id)) return false;
+    }
+    m_error = "grid";
+    const size_t cells = (1 + static_cast<size_t>(std::ceil((maxX-minX)/300))) *
+                         (1 + static_cast<size_t>(std::ceil((maxY-minY)/300)));
+    if (cells > 262144 || cells * sizeof(std::vector<NavArea*>) + gridRefs * 16 > budget) return false;
+    candidate.m_resident = 96u * 1024 * 1024 - budget +
+        cells * sizeof(std::vector<NavArea*>) + gridRefs * 16;
+    candidate.m_grid.Initialize(minX, maxX, minY, maxY, 300.0f);
+    for (auto* area : areas) candidate.m_grid.AddArea(area);
+    for (auto* area : areas) if (candidate.GetAreaByID(area->GetID()) != area) return false;
+    candidate.m_source = std::move(source);
+    candidate.m_source.identify(buffer, size, version);
+    candidate.m_loaded = true;
+    Swap(candidate);
+    m_error = "";
+    m_area = 0;
     return true;
+} catch (const std::bad_alloc&) {
+    m_error = "NAV memory";
+    return false;
 }
 
-bool NavMesh::PostLoad() {
-    for (NavArea* area : m_areas) {
-        // Resolve adjacent connections
-        for (int d = 0; d < NUM_NAV_DIRECTIONS; d++) {
-            auto& list = area->GetAdjacentList(static_cast<NavDirType>(d));
-            for (auto& conn : list) {
-                conn.area = m_grid.GetAreaByID(conn.id);
+bool NavMesh::PostLoad(const std::unordered_map<uint32_t, NavArea*>& ids) {
+    auto lookup = [&](uint32_t id) {
+        auto it = ids.find(id);
+        return it == ids.end() ? nullptr : it->second;
+    };
+    for (auto* area : m_areas) {
+        m_area = area->GetID();
+        m_error = "adjacency target";
+        for (int d = 0; d < NUM_NAV_DIRECTIONS; ++d) {
+            for (auto& conn : area->GetAdjacentList(static_cast<NavDirType>(d))) {
+                conn.area = lookup(conn.id);
+                if (!conn.area) return false;
             }
         }
-
-        // Resolve approach areas
+        m_error = "approach reference";
         for (auto& app : area->GetApproachInfo()) {
-            app.here = m_grid.GetAreaByID(app.hereId);
-            app.prev = m_grid.GetAreaByID(app.prevId);
-            app.next = m_grid.GetAreaByID(app.nextId);
+            app.here = lookup(app.hereId);
+            app.prev = lookup(app.prevId);
+            app.next = lookup(app.nextId);
+            if (!app.here || (app.prevId && !app.prev) || (app.nextId && !app.next)) return false;
         }
-
-        // Resolve spot encounters
+        m_error = "encounter endpoint";
         for (auto& enc : area->GetSpotEncounters()) {
-            enc.from = m_grid.GetAreaByID(enc.fromId);
-            enc.to = m_grid.GetAreaByID(enc.toId);
+            enc.from = lookup(enc.fromId);
+            enc.to = lookup(enc.toId);
+            if (!enc.from || !enc.to) return false;
         }
     }
-
     return true;
 }
 
@@ -405,8 +494,12 @@ bool NavMesh::Save(const std::string& filepath) const {
 }
 
 void NavMesh::BuildLadders(const BSPFile* bsp) {
+    PrepareLadders(bsp, *this);
+}
+
+void NavMesh::PrepareLadders(const BSPFile* bsp, const NavMesh& graph) {
     ClearLadders();
-    if (!bsp || !bsp->IsLoaded() || !m_loaded) return;
+    if (!bsp || !bsp->IsLoaded() || !graph.IsLoaded()) return;
 
     // Find all func_ladder entities in map
     auto ladderEntities = bsp->FindEntities("func_ladder");
@@ -420,7 +513,7 @@ void NavMesh::BuildLadders(const BSPFile* bsp) {
         const dmodel_t* mod = bsp->GetModel(modelIdx);
         if (!mod) continue;
 
-        NavLadder* ladder = new NavLadder();
+        auto ladder = std::make_unique<NavLadder>();
         ladder->id = nextLadderId++;
         ladder->top = Vector3((mod->mins.x + mod->maxs.x) * 0.5f,
                               (mod->mins.y + mod->maxs.y) * 0.5f,
@@ -433,10 +526,11 @@ void NavMesh::BuildLadders(const BSPFile* bsp) {
         ladder->dir = (mod->maxs.x - mod->mins.x >= mod->maxs.y - mod->mins.y) ? NAV_DIR_NORTH : NAV_DIR_EAST;
 
         // Find closest areas near top and bottom
-        ladder->topForwardArea = m_grid.GetNearestArea(ladder->top, 200.0f);
-        ladder->bottomArea = m_grid.GetNearestArea(ladder->bottom, 200.0f);
+        ladder->topForwardArea = graph.m_grid.GetNearestArea(ladder->top, 200.0f);
+        ladder->bottomArea = graph.m_grid.GetNearestArea(ladder->bottom, 200.0f);
 
-        m_ladders.push_back(ladder);
+        m_ladders.push_back(ladder.get());
+        ladder.release();
     }
 }
 

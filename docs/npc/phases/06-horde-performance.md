@@ -15,7 +15,7 @@ A wave of walkers pursues players through a narrow passage. A barricade redirect
 | Source | Consequence |
 | --- | --- |
 | [Async manager](../../../src/nav/async_pathfinder.cpp#L24) | Initialization starts one worker thread. Measure admission, queue delay, search time and delivery independently before changing concurrency. |
-| [Completion processing](../../../src/nav/async_pathfinder.cpp#L147) and [frame hook](../../../src/amxx/amxx_api.cpp#L111) | Establish who drains results on each build. Deliver callbacks once within the shared frame budget. |
+| [Completion processing](../../../src/nav/async_pathfinder.cpp#L153) and [frame hook](../../../src/amxx/amxx_api.cpp#L206) | Establish who drains results on each build. Deliver callbacks once within the shared frame budget. |
 | [Phase 2 entity limits](02-entity-lifecycle.md#L85) | Count active bodies, reservations, pending frees, attachments and corpses against the engine reserve. |
 | [Phase 3 movement](03-movement-traversal.md), [Phase 4 perception](04-perception-intelligence-pursuit.md) and [Phase 5 combat](05-combat-damage-animation.md) | Preserve physical integration, contact freshness, action deadlines and exactly-once outcomes under load. |
 | [Engine packing callback](../../../sdk/hlsdk/engine/eiface.h#L481) | Verify actual network visibility and available measurements for ordinary entities on each server configuration. |

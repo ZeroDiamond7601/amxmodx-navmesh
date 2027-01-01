@@ -16,7 +16,7 @@ World loss immediately fences access to host objects. Drop stale notifications, 
 
 ## Delivery boundaries
 
-Treat a complete [legacy broadcast](../../src/amxx/amxx_api.cpp#L65) as one dispatch. Pin immutable result data through the outermost delivery. The module may not regain control between Pawn listeners. Accept conflicting reload, clear and destruction requests as deferred only where the API permits. For a synchronous operation that cannot honor that contract return its documented busy or failure result without mutation. Drain in stable request order and revalidate before the next delivery.
+Treat a complete [legacy broadcast](../../src/amxx/amxx_api.cpp#L129) as one dispatch. Pin immutable result data through the outermost delivery. The module may not regain control between Pawn listeners. Accept conflicting reload, clear and destruction requests as deferred only where the API permits. For a synchronous operation that cannot honor that contract return its documented busy or failure result without mutation. Drain in stable request order and revalidate before the next delivery.
 
 New calls deliver to one validated owner. Check owner generation, world, hard restrictions, policy revocation and order before dispatch and again before consuming the result. A paused plugin cannot accumulate an unbounded backlog. On retirement disallow new work, detach callbacks and release claims. Validate individual retirement support in [Phase 0](../npc/phases/00-feasibility.md).
 

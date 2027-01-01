@@ -16,10 +16,10 @@ Deliver three views of the same result. Pawn receives bounded, typed outputs. Au
 
 | Source | Observation and regression risk |
 | --- | --- |
-| [Include](../../../scripting/include/navmesh.inc) and [registration entry points](../../../src/amxx/amxx_api.cpp#L12) | A static name comparison finds 97 native declarations matching 97 registration names and the include declares two forwards. Name parity leaves types, defaults, buffer units and runtime semantics to verify. |
-| [Area queries](../../../scripting/include/navmesh.inc#L703) and [segment lookup](../../../src/amxx/amxx_nav_natives.cpp#L611) | Area ID and index are different. Segment lookup scans current areas by pointer to return an index. Reload can invalidate the caller's interpretation of a previous result. |
-| [Path storage](../../../src/amxx/amxx_api.cpp#L3) and [clear all](../../../src/amxx/amxx_nav_natives.cpp#L709) | Active paths share a global table. Clearing it affects all consumers. A path ID alone does not describe ownership or map revision. |
-| [Completion polling](../../../src/amxx/amxx_nav_natives.cpp#L564), [conditional frame hook](../../../src/amxx/amxx_api.cpp#L111) and [module configuration](../../../src/moduleconfig.h#L31) | Pawn can poll manually. Automatic frame processing depends on Metamod integration. Verify the actual build and prevent double delivery or budget overruns when both paths run. |
+| [Include](../../../scripting/include/navmesh.inc) and [registration entry points](../../../src/amxx/amxx_api.cpp#L65) | A static name comparison finds 97 native declarations matching 97 registration names and the include declares two forwards. Name parity leaves types, defaults, buffer units and runtime semantics to verify. |
+| [Area queries](../../../scripting/include/navmesh.inc#L703) and [segment lookup](../../../src/amxx/amxx_nav_natives.cpp#L532) | Area ID and index are different. Segment lookup scans current areas by pointer to return an index. Reload can invalidate the caller's interpretation of a previous result. |
+| [Path storage](../../../src/amxx/amxx_api.cpp#L8) and [clear all](../../../src/amxx/amxx_nav_natives.cpp#L630) | Active paths share a global table. Clearing it affects all consumers. A path ID alone does not describe ownership or map revision. |
+| [Completion polling](../../../src/amxx/amxx_nav_natives.cpp#L485), [conditional frame hook](../../../src/amxx/amxx_api.cpp#L206) and [module configuration](../../../src/moduleconfig.h#L31) | Pawn can poll manually. Automatic frame processing depends on Metamod integration. Verify the actual build and prevent double delivery or budget overruns when both paths run. |
 | [Demo callback](../../../scripting/navmesh_test.sma#L68) | The demo tracks a limited task range and destroys successful paths after processing the global forward. Exercise unrelated requests, IDs above 255 and disconnected clients. |
 | [Demo commands](../../../scripting/navmesh_test.sma#L21) | Existing chat commands use ADMIN_ALL and include paths, PVS, ground and lighting probes. Sensitive overlays and state-changing controls need separate authorization. |
 | [Core target](../../../CMakeLists.txt#L60) | A standalone library exists. The async manager and Pawn bindings are module sources. Offline replay must declare which services it simulates. |
@@ -59,7 +59,7 @@ Use [L5 persistence](../../learning/player-navigation-learning.md#work-sequence)
 
 ### N11.2 — Standardize query results and bounded data transfer
 
-**Relevant files** — [PVS export](../../../src/amxx/amxx_bsp_natives.cpp#L182), [NAV access](../../../scripting/include/navmesh.inc#L695).
+**Relevant files** — [PVS export](../../../src/amxx/amxx_bsp_natives.cpp#L119), [NAV access](../../../scripting/include/navmesh.inc#L695).
 
 - Specify status-aware alternatives for ambiguous zero, false, empty and fallback results. Preserve legacy behavior through documented adapters. Return per-request diagnostics so another call cannot overwrite an asynchronous error.
 - Test negative, zero, exact and short capacities, invalid indices, nonfinite vectors, missing optional outputs and truncated strings. Check dimension arithmetic and untouched guard cells.

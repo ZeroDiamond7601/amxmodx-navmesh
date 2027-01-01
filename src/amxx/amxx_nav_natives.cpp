@@ -3,97 +3,18 @@
 #include <cstring>
 #include <string>
 
-// Helper to resolve nav file path
-static std::string FindMapNAV(const char* mapname) {
-    char path[512];
-    FILE* f = nullptr;
-
-    if (mapname && strstr(mapname, ".nav") != nullptr) {
-        snprintf(path, sizeof(path), "%s", mapname);
-        f = fopen(path, "rb");
-        if (f) { fclose(f); return std::string(path); }
-    }
-
-    const char* baseName = (mapname && mapname[0] != '\0') ? mapname : g_bsp.GetMapName().c_str();
-    if (!baseName || baseName[0] == '\0') {
-        return "";
-    }
-
-    // Try czero/maps/<mapname>.nav
-    snprintf(path, sizeof(path), "czero/maps/%s.nav", baseName);
-    f = fopen(path, "rb");
-    if (f) { fclose(f); return std::string(path); }
-
-    // Try cstrike/maps/<mapname>.nav
-    snprintf(path, sizeof(path), "cstrike/maps/%s.nav", baseName);
-    f = fopen(path, "rb");
-    if (f) { fclose(f); return std::string(path); }
-
-    // Try maps/<mapname>.nav
-    snprintf(path, sizeof(path), "maps/%s.nav", baseName);
-    f = fopen(path, "rb");
-    if (f) { fclose(f); return std::string(path); }
-
-    // Fallback default
-    snprintf(path, sizeof(path), "cstrike/maps/%s.nav", baseName);
-    return std::string(path);
-}
-
 // native nav_load(const mapname[] = "");
 static cell AMX_NATIVE_CALL nav_load(AMX *amx, cell *params) {
     const int numParams = static_cast<int>(params[0] / sizeof(cell));
-    char mapname[128] = {0};
-
-    if (numParams >= 1) {
-        int len = 0;
-        char *str = MF_GetAmxString(amx, params[1], 0, &len);
-        if (str && len > 0) {
-            strncpy(mapname, str, sizeof(mapname) - 1);
-        }
-    }
-
-    std::string navPath = FindMapNAV(mapname);
-    if (navPath.empty()) {
-        return 0;
-    }
-
-    AsyncPathManager::Get().ClearAndDrain();
-    {
-        std::lock_guard<std::mutex> lock(g_activePathsMutex);
-        g_activePaths.clear();
-    }
-
-    if (!g_nav.Load(navPath)) {
-        MF_Log("[%s] Failed to load NAV file '%s'.", MODULE_LOGTAG, navPath.c_str());
-        return 0;
-    }
-
-    // Link ladders if BSP is loaded
-    if (g_bsp.IsLoaded()) {
-        g_nav.BuildLadders(&g_bsp);
-    }
-
-    MF_Log("[%s] NavMesh loaded successfully: %d areas, %d places, %d ladders.",
-           MODULE_LOGTAG,
-           static_cast<int>(g_nav.GetAreaCount()),
-           static_cast<int>(g_nav.GetPlaceNames().size()),
-           static_cast<int>(g_nav.GetLadders().size()));
-
-    FireMapLoadedForward(g_bsp.IsLoaded(), true, static_cast<int>(g_nav.GetAreaCount()));
-    return 1;
+    int len = 0;
+    const char* mapname = numParams >= 1 ? MF_GetAmxString(amx, params[1], 0, &len) : "";
+    if (!mapname || len < 0) return 0;
+    return LoadMap(MapRequest::Nav, std::string(mapname, len));
 }
 
 // native nav_unload();
 static cell AMX_NATIVE_CALL nav_unload(AMX *amx, cell *params) {
-    AsyncPathManager::Get().ClearAndDrain();
-
-    {
-        std::lock_guard<std::mutex> lock(g_activePathsMutex);
-        g_activePaths.clear();
-    }
-
-    g_nav.Unload();
-    return 1;
+    return LoadMap(MapRequest::UnloadNav);
 }
 
 // native nav_is_loaded();
@@ -523,7 +444,7 @@ static cell AMX_NATIVE_CALL nav_build_path(AMX *amx, cell *params) {
     Vector3 goal(amx_ctof(c_goal[0]), amx_ctof(c_goal[1]), amx_ctof(c_goal[2]));
 
     NavPath path;
-    bool success = NavPathFinder::BuildPath(g_nav.GetGrid(), start, goal, path, flags, g_bsp.IsLoaded() ? &g_bsp : nullptr);
+    bool success = NavPathFinder::BuildPath(g_nav.GetGrid(), start, goal, path, flags, CombinedBsp());
     if (!success || !path.IsValid()) {
         *c_outId = 0;
         return 0;
@@ -562,7 +483,7 @@ static cell AMX_NATIVE_CALL nav_build_path_async(AMX *amx, cell *params) {
 
 // native nav_process_async();
 static cell AMX_NATIVE_CALL nav_process_async(AMX *amx, cell *params) {
-    AsyncPathManager::Get().ProcessCompleted();
+    PollAsyncFromPawn();
     return 1;
 }
 
@@ -701,18 +622,43 @@ static cell AMX_NATIVE_CALL nav_path_destroy(AMX *amx, cell *params) {
     }
 
     int id = params[1];
+    if (InMapBroadcast()) return DeferDestroy(id);
     std::lock_guard<std::mutex> lock(g_activePathsMutex);
     return g_activePaths.erase(id) ? 1 : 0;
 }
 
 // native nav_path_clear_all();
 static cell AMX_NATIVE_CALL nav_path_clear_all(AMX *amx, cell *params) {
+    if (InMapBroadcast()) return 0;
     std::lock_guard<std::mutex> lock(g_activePathsMutex);
     g_activePaths.clear();
     return 1;
 }
 
+static cell AMX_NATIVE_CALL nav_load_pair(AMX* amx, cell* params) {
+    if (params[0] < sizeof(cell)) return 0;
+    int length = 0;
+    const char* name = MF_GetAmxString(amx, params[1], 0, &length);
+    return name && length > 0 && LoadMap(MapRequest::Pair, std::string(name, length));
+}
+
+static cell AMX_NATIVE_CALL nav_map_status(AMX* amx, cell* params) {
+    if (params[0] < 2 * sizeof(cell) || params[2] <= 0) return 0;
+    return MF_SetAmxString(amx, params[1], MapStatus().c_str(), params[2]);
+}
+
+static cell AMX_NATIVE_CALL nav_pair_status(AMX*, cell*) { return PairStatus(); }
+static cell AMX_NATIVE_CALL nav_map_generation(AMX*, cell*) {
+    return static_cast<cell>(AsyncPathManager::Get().Generation());
+}
+static cell AMX_NATIVE_CALL nav_request_reload(AMX*, cell*) { return RequestReload(); }
+
 static AMX_NATIVE_INFO g_navNatives[] = {
+    {"nav_map_status", nav_map_status},
+    {"nav_pair_status", nav_pair_status},
+    {"nav_map_generation", nav_map_generation},
+    {"nav_load_pair", nav_load_pair},
+    {"nav_request_reload", nav_request_reload},
     {"nav_load",                  nav_load},
     {"nav_unload",                nav_unload},
     {"nav_is_loaded",             nav_is_loaded},

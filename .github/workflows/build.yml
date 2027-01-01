@@ -31,6 +31,12 @@ jobs:
       - name: Build Project
         run: cmake --build build --config Release -j$(nproc)
 
+      - name: Test loading and combined host hooks
+        run: |
+          cmake -B build-probe -DCMAKE_BUILD_TYPE=Release -DNAVMESH_HOST_PROBE=ON -DBUILD_TESTING=ON
+          cmake --build build-probe -j$(nproc)
+          ctest --test-dir build-probe --output-on-failure
+
       - name: Upload Linux Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -45,6 +51,9 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Check documentation and milestone accounting
+        run: python scripts/check_docs.py
 
       - name: Configure CMake (Win32)
         run: cmake -B build -A Win32
@@ -68,6 +77,14 @@ jobs:
           }
 
           $output | Write-Host
+
+      - name: Test loading and combined host hooks
+        run: |
+          cmake -B build-probe -A Win32 -DNAVMESH_HOST_PROBE=ON -DBUILD_TESTING=ON
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-probe --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build-probe -C Release --output-on-failure
 
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
@@ -148,6 +165,13 @@ jobs:
             echo "Successfully compiled $name.amxx"
             echo "::endgroup::"
           done
+
+          ./amxxpc "$ROOT/tests/integration/stage0.sma" \
+            -i"$PWD/include" -i"$ROOT/scripting/include" -o"$PWD/stage0.amxx"
+          test -s "$PWD/stage0.amxx"
+          ./amxxpc "$ROOT/tests/integration/stage0_listener.sma" \
+            -i"$PWD/include" -i"$ROOT/scripting/include" -o"$PWD/stage0_listener.amxx"
+          test -s "$PWD/stage0_listener.amxx"
 
       - name: Upload Pawn Artifacts
         uses: actions/upload-artifact@v4

@@ -1,4 +1,5 @@
 #pragma once
+#include "../core/io/map_source.h"
 
 #include <string>
 #include <vector>
@@ -13,9 +14,21 @@ class NavMesh {
 public:
     NavMesh();
     ~NavMesh();
+    NavMesh(const NavMesh&) = delete;
+    NavMesh& operator=(const NavMesh&) = delete;
+    void Swap(NavMesh& other) noexcept;
+    const char* LastError() const { return m_error; }
+    size_t ErrorOffset() const { return m_offset; }
+    size_t EstimatedBytes() const { return m_resident; }
+    size_t TrailingBytes() const { return m_trailing; }
+    uint32_t ErrorArea() const { return m_area; }
+    void SwapLadders(NavMesh& other) noexcept { m_ladders.swap(other.m_ladders); }
+    void PrepareLadders(const BSPFile* bsp, const NavMesh& graph);
 
     bool Load(const std::string& filepath);
-    bool LoadFromMemory(const uint8_t* buffer, size_t size);
+    bool LoadFromMemory(const uint8_t* buffer, size_t size, const std::string& name = {});
+    bool Load(mapio::Input&& input);
+    const mapio::Source& GetSource() const { return m_source; }
     void Unload();
     bool IsLoaded() const { return m_loaded; }
 
@@ -56,9 +69,16 @@ public:
     void ClearLadders();
 
 private:
-    bool PostLoad();
+    bool Parse(const uint8_t* data, size_t size, mapio::Source source);
+    const char* m_error = "";
+    uint32_t m_area = 0;
+    size_t m_resident = 0;
+    size_t m_trailing = 0;
+    size_t m_offset = 0;
+    bool PostLoad(const std::unordered_map<uint32_t, NavArea*>& ids);
 
 private:
+    mapio::Source m_source;
     bool m_loaded;
     uint32_t m_version;
     uint32_t m_bspSize;

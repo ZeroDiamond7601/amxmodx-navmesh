@@ -5,48 +5,6 @@
 #include <vector>
 #include <algorithm>
 
-// Helper to resolve map file path
-static std::string FindMapBSP(const char* mapname) {
-    char path[512];
-
-    if (!mapname || mapname[0] == '\0') {
-        return "";
-    }
-
-    FILE* f = nullptr;
-
-    // If mapname already ends with .bsp
-    if (strstr(mapname, ".bsp") != nullptr) {
-        snprintf(path, sizeof(path), "%s", mapname);
-        f = fopen(path, "rb");
-        if (f) { fclose(f); return std::string(path); }
-    }
-
-    // Try cstrike/maps/<mapname>.bsp
-    snprintf(path, sizeof(path), "cstrike/maps/%s.bsp", mapname);
-    f = fopen(path, "rb");
-    if (f) { fclose(f); return std::string(path); }
-
-    // Try czero/maps/<mapname>.bsp
-    snprintf(path, sizeof(path), "czero/maps/%s.bsp", mapname);
-    f = fopen(path, "rb");
-    if (f) { fclose(f); return std::string(path); }
-
-    // Try valve/maps/<mapname>.bsp
-    snprintf(path, sizeof(path), "valve/maps/%s.bsp", mapname);
-    f = fopen(path, "rb");
-    if (f) { fclose(f); return std::string(path); }
-
-    // Try maps/<mapname>.bsp
-    snprintf(path, sizeof(path), "maps/%s.bsp", mapname);
-    f = fopen(path, "rb");
-    if (f) { fclose(f); return std::string(path); }
-
-    // Fallback default
-    snprintf(path, sizeof(path), "cstrike/maps/%s.bsp", mapname);
-    return std::string(path);
-}
-
 // native bsp_load_map(const mapname[]);
 static cell AMX_NATIVE_CALL bsp_load_map(AMX *amx, cell *params) {
     const int numParams = static_cast<int>(params[0] / sizeof(cell));
@@ -62,28 +20,7 @@ static cell AMX_NATIVE_CALL bsp_load_map(AMX *amx, cell *params) {
         return 0;
     }
 
-    std::string bspPath = FindMapBSP(mapname);
-    if (bspPath.empty()) {
-        return 0;
-    }
-
-    AsyncPathManager::Get().ClearAndDrain();
-
-    if (!g_bsp.Load(bspPath)) {
-        MF_Log("[%s] Failed to load BSP file '%s'.", MODULE_LOGTAG, bspPath.c_str());
-        return 0;
-    }
-
-    MF_Log("[%s] BSP '%s' loaded successfully (%d entities, %d textures, %d leaves, %d models).",
-           MODULE_LOGTAG, mapname, static_cast<int>(g_bsp.GetEntities().size()),
-           g_bsp.GetTextureCount(), g_bsp.GetLeafCount(), g_bsp.GetModelCount());
-
-    if (g_nav.IsLoaded()) {
-        g_nav.BuildLadders(&g_bsp);
-    }
-
-    FireMapLoadedForward(true, g_nav.IsLoaded(), static_cast<int>(g_nav.GetAreaCount()));
-    return 1;
+    return LoadMap(MapRequest::Bsp, std::string(mapname, len));
 }
 
 // native bsp_is_loaded();

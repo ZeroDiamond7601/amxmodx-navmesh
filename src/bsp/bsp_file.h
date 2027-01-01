@@ -1,4 +1,5 @@
 #pragma once
+#include "../core/io/map_source.h"
 
 #include <string>
 #include <vector>
@@ -10,9 +11,15 @@ class BSPFile {
 public:
     BSPFile();
     ~BSPFile();
+    BSPFile(const BSPFile&) = delete;
+    BSPFile& operator=(const BSPFile&) = delete;
+    const char* LastError() const { return m_error; }
 
     bool Load(const std::string& filepath);
-    bool LoadFromMemory(const uint8_t* data, size_t size);
+    bool LoadFromMemory(const uint8_t* data, size_t size, const std::string& name = {});
+    bool Load(mapio::Input&& input);
+    const mapio::Source& GetSource() const { return m_source; }
+    bool Publish(BSPFile&& candidate) noexcept;
     void Unload();
     bool IsLoaded() const { return m_loaded; }
     size_t GetFileSize() const { return m_rawData.size(); }
@@ -90,6 +97,11 @@ public:
     const uint8_t* GetMiptexData(int index, size_t* outRemaining = nullptr) const;
 
 private:
+    BSPFile& operator=(BSPFile&&) noexcept = default;
+    const char* m_error = "";
+    bool Reject(const char* reason) { m_error = reason; return false; }
+    bool ValidateReferences();
+    bool ParseTextures(const uint8_t* data, size_t length);
     bool ParseLumps(const uint8_t* buffer, size_t size);
     bool TraceNodeRecursive(int nodeNum, float p1f, float p2f, const Vector3& p1, const Vector3& p2, BSPTraceResult* tr, int depth = 0) const;
     bool TraceClipnodeRecursive(int clipnodeNum, float p1f, float p2f, const Vector3& p1, const Vector3& p2, BSPTraceResult* tr, int depth = 0) const;
@@ -98,6 +110,7 @@ private:
     Vector3 GetFaceCentroid(int faceIndex) const;
 
 private:
+    mapio::Source m_source;
     bool m_loaded;
     std::string m_mapName;
     std::vector<uint8_t> m_rawData;

@@ -25,7 +25,7 @@ The 23 phase plans describe proposed changes. The [Pawn include](../scripting/in
 | Navigation | [Roadmap](navigation/roadmap.md) · [Geometry](navigation/geometry-conventions.md) · [Certification](navigation/certification.md) · [Modern techniques](navigation/modern-techniques.md) · [Reference comparisons](navigation/reference-improvements.md) |
 | NPC | [Architecture and roadmap](npc/architecture.md) · [Abilities](npc/abilities.md) · [Movement](npc/movement-simulation.md) · [Combat](npc/combat-integration.md) |
 | Learning | [Architecture](learning/architecture.md) · [Server observations](learning/player-navigation-learning.md) · [Evaluation](learning/evaluation.md) |
-| Verification | [Testing and replay](testing/testing-replay.md) · [Changelog](../CHANGELOG.md) |
+| Verification | [Stage 0 automation](testing/stage-0-automation.md) · [Stage 0 baseline](testing/stage-0-baseline.md) · [Testing and replay](testing/testing-replay.md) · [Changelog](../CHANGELOG.md) |
 
 ## Phase directory
 

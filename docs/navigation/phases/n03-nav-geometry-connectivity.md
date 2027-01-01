@@ -21,9 +21,9 @@ N3 supplies trustworthy area geometry, spatial candidates, directed crossing rec
 | [NavArea geometry](../../../src/nav/nav_area.cpp#L25) and [corner setters](../../../src/nav/nav_area.h#L27) | The center uses only northwest and southeast heights. Updating northeast and southwest does not refresh it. The four-corner surface returned by `GetZ` can disagree with the center used by search. |
 | [Closest point](../../../src/nav/nav_area.cpp#L71) and [overlap](../../../src/nav/nav_area.cpp#L181) | Closest point clamps XY and samples the surface there. This is a vertical projection on a slope. Overlap currently tests XY alone, so stacked floors share a footprint. |
 | [Grid lookup](../../../src/nav/nav_grid.cpp#L111) | Containment replaces equal-height candidates with the last one visited. Nearest lookup accepts a direct hit within 50 vertical units before enforcing the caller's radius, limits expansion to ten rings, and adds a vertical penalty above 120 units. |
-| [Mesh wrappers](../../../src/nav/nav_file.h#L27) and [Pawn lookup](../../../src/amxx/amxx_nav_natives.cpp#L171) | The mesh wrapper uses the grid's default 40-unit height tolerance. Pawn checks a custom tolerance afterward, too late to recover a previously rejected candidate. Several natives scan the full area array to recover an index. |
-| [Portal construction](../../../src/nav/nav_area.cpp#L137) and [connection creation](../../../src/nav/nav_file.cpp#L494) | Reversing disjoint interval bounds manufactures width. The crossing height comes from the source only. Inferring direction from center displacement can misclassify offset neighbors. |
-| [Area edits](../../../src/nav/nav_file.cpp#L443) and [reference records](../../../src/nav/nav_types.h#L69) | Creation scans IDs and can reuse a deleted highest ID. Removal disconnects neighbors but other records also contain area, spot, or ladder references. Array positions shift after deletion. |
+| [Mesh wrappers](../../../src/nav/nav_file.h#L43) and [Pawn lookup](../../../src/amxx/amxx_nav_natives.cpp#L92) | The mesh wrapper uses the grid's default 40-unit height tolerance. Pawn checks a custom tolerance afterward, too late to recover a previously rejected candidate. Several natives scan the full area array to recover an index. |
+| [Portal construction](../../../src/nav/nav_area.cpp#L137) and [connection creation](../../../src/nav/nav_file.cpp#L588) | Reversing disjoint interval bounds manufactures width. The crossing height comes from the source only. Inferring direction from center displacement can misclassify offset neighbors. |
+| [Area edits](../../../src/nav/nav_file.cpp#L537) and [reference records](../../../src/nav/nav_types.h#L69) | Creation scans IDs and can reuse a deleted highest ID. Removal disconnects neighbors but other records also contain area, spot, or ladder references. Array positions shift after deletion. |
 | [Generator](../../../src/nav/nav_generator.cpp#L529) and [grid insertion](../../../src/nav/nav_grid.cpp#L57) | An uninitialized grid silently skips insertion, including the ID map. The full generator queries drop destinations and builds ladders before its final rebuild. Merge and flood-fill paths also change extents directly. |
 
 ## Proposed spatial query contract
@@ -68,7 +68,7 @@ Airborne movement is a pending transition. Keep the last supported departure and
 
 ### N3.2 — Make four-corner geometry authoritative
 
-**Relevant files:** [NavArea](../../../src/nav/nav_area.cpp#L25), [NavExtent](../../../src/nav/nav_types.h#L56), [NAV loader](../../../src/nav/nav_file.cpp#L145).
+**Relevant files:** [NavArea](../../../src/nav/nav_area.cpp#L25), [NavExtent](../../../src/nav/nav_types.h#L56), [NAV loader](../../../src/nav/nav_file.cpp#L180).
 
 - Treat `lo.z` and `hi.z` as heights at opposite corners. Derive the vertical range from all four corners. Preserve the stored corner representation for serialization and existing extent accessors.
 - Refresh derived center, height bounds, and slope information after either extent or corner changes. Reject zero-width, inverted XY, and non-finite geometry before publication. A downward slope is valid.
@@ -79,7 +79,7 @@ Airborne movement is a pending transition. Keep the last supported departure and
 
 ### N3.3 — Correct grid coverage and candidate retrieval
 
-**Relevant files:** [NavGrid](../../../src/nav/nav_grid.cpp#L21), [mesh queries](../../../src/nav/nav_file.h#L24), [Pawn area queries](../../../src/amxx/amxx_nav_natives.cpp#L109).
+**Relevant files:** [NavGrid](../../../src/nav/nav_grid.cpp#L21), [mesh queries](../../../src/nav/nav_file.h#L40), [Pawn area queries](../../../src/amxx/amxx_nav_natives.cpp#L30).
 
 1. Apply the caller's radius and vertical tolerance before returning any candidate. Include exact limits. Define zero as requiring an exact match for that dimension. Reject negative or non-finite limits. Carry the requested height tolerance through all wrappers.
 2. Compute conservative cell bounds for the whole query, including outside-grid positions. Deduplicate areas spanning many cells. Stop only when every unvisited cell has a distance lower bound worse than the current result or requested radius. Replace the silent ten-ring limit with explicit bounded work for candidate queries.
@@ -91,7 +91,7 @@ Airborne movement is a pending transition. Keep the last supported departure and
 
 ### N3.4 — Validate directed portals and crossing geometry
 
-**Relevant files:** [ComputePortal](../../../src/nav/nav_area.cpp#L137), [ConnectAreas](../../../src/nav/nav_file.cpp#L494), [current route reconstruction](../../../src/nav/nav_path.cpp#L221), [reference review](../reference-improvements.md#directed-links-and-portals).
+**Relevant files:** [ComputePortal](../../../src/nav/nav_area.cpp#L137), [ConnectAreas](../../../src/nav/nav_file.cpp#L588), [current route reconstruction](../../../src/nav/nav_path.cpp#L221), [reference review](../reference-improvements.md#directed-links-and-portals).
 
 - Verify facing edges and separation along the crossing axis before intersecting lateral spans. Derive candidate directions from the shared boundary. Flag conflicts with authored directions. Preserve intentional non-walk links for N5 review.
 - Treat negative overlap as disjoint and a single shared corner as zero width. Keep raw opening width, wall clearance, and usable center intervals distinct. A hull that exactly fits may have a single valid center despite positive raw width.
@@ -103,7 +103,7 @@ Airborne movement is a pending transition. Keep the last supported departure and
 
 ### N3.5 — Build a revisioned directed graph
 
-**Relevant files:** [connections and references](../../../src/nav/nav_types.h#L69), [post-load resolution](../../../src/nav/nav_file.cpp#L264), [runtime graph proposal](../modern-techniques.md#geometry-and-runtime-data).
+**Relevant files:** [connections and references](../../../src/nav/nav_types.h#L69), [post-load resolution](../../../src/nav/nav_file.cpp#L349), [runtime graph proposal](../modern-techniques.md#geometry-and-runtime-data).
 
 1. Keep authored NAV records editable. Derive an immutable compressed sparse row (CSR) graph with area offsets, destination indices, directions, and references to crossing records. Maintain direct file-ID-to-index and index-to-ID mappings. Preserve Pawn array order independently of any internal reordering.
 2. Build a predecessor index referencing each original outgoing edge exactly once. Preserve forward action and cost semantics. Reverse reachability must never insert a reverse walk edge.
@@ -115,7 +115,7 @@ Airborne movement is a pending transition. Keep the last supported departure and
 
 ### N3.6 — Make edits and generation safe for all references
 
-**Relevant files:** [edit operations](../../../src/nav/nav_file.cpp#L443), [grid removal](../../../src/nav/nav_grid.cpp#L81), [generation](../../../src/nav/nav_generator.cpp#L529), [N1 publication rules](n01-loading-validation.md#work-sequence).
+**Relevant files:** [edit operations](../../../src/nav/nav_file.cpp#L537), [grid removal](../../../src/nav/nav_grid.cpp#L81), [generation](../../../src/nav/nav_generator.cpp#L529), [N1 publication rules](n01-loading-validation.md#work-sequence).
 
 - Stage creates, duplicates, extent changes, connects, disconnects, merges, and deletions. Remove old grid memberships using the old footprint or rebuild from the staged collection. Reinitialize bounds when areas extend beyond the current grid.
 - Maintain ID lookup independently of spatial readiness. Prevent silent ID wraparound or reuse within a revision history. A duplicate receives a new identity. Record which attributes it inherits and leave unrelated tactical references behind.
@@ -140,7 +140,7 @@ Airborne movement is a pending transition. Keep the last supported departure and
 
 ### N3.8 — Verify Pawn compatibility and hand off to N4
 
-**Relevant files:** [Pawn declarations](../../../scripting/include/navmesh.inc#L711), [native implementations](../../../src/amxx/amxx_nav_natives.cpp#L109), [demo](../../../scripting/navmesh_test.sma).
+**Relevant files:** [Pawn declarations](../../../scripting/include/navmesh.inc#L711), [native implementations](../../../src/amxx/amxx_nav_natives.cpp#L30), [demo](../../../scripting/navmesh_test.sma).
 
 - Preserve existing signatures, return sentinels, and distinctions between file IDs, Pawn indices, and route handles. Check sparse IDs and index zero. Validate direction arguments consistently, including the documented any-direction sentinel.
 - Replace repeated full scans in ID, nearest, containing, neighbor, and route-segment lookup with revision-aware mappings. Verify any corrected center, radius, and tie behavior in release notes.

@@ -86,7 +86,7 @@ Each server frame, validate the binding and order, read current contacts, select
 
 ### 3.5 Handle ladders and moving passages
 
-**Relevant files** — [ladder movement](../../../sdk/hlsdk/pm_shared/pm_shared.c#L2033), [ladder builder](../../../src/nav/nav_file.cpp#L407), [runtime obstacles](../../navigation/phases/n07-runtime-obstacles.md).
+**Relevant files** — [ladder movement](../../../sdk/hlsdk/pm_shared/pm_shared.c#L2033), [ladder builder](../../../src/nav/nav_file.cpp#L496), [runtime obstacles](../../navigation/phases/n07-runtime-obstacles.md).
 
 - Approach the selected ladder face, claim capacity and verify mount alignment. Confirm contact before climbing. Test ascent, descent, side exits, blocked dismounts and loss of contact independently.
 - Reserve the exit long enough to dismount. Check the destination hull and support before releasing the ladder. If blocked, wait within a limit, use another verified exit or retreat safely. Release intent on completion, failure, removal and timeout. A remaining body still prevents entry.

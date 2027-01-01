@@ -1,4 +1,8 @@
 #include "async_pathfinder.h"
+#ifdef NAVMESH_HOST_PROBE
+#include <algorithm>
+#include <cstdio>
+#endif
 #include "nav_file.h"
 #include "../amxx/amxx_api.h"
 
@@ -31,13 +35,18 @@ void AsyncPathManager::Initialize() {
 void AsyncPathManager::Shutdown() {
     if (!m_running) return;
 
-    m_running = false;
+    {
+        // Synchronize the stop predicate with the transition into wait().
+        std::lock_guard<std::mutex> lock(m_requestMutex);
+        m_running = false;
+    }
     m_cv.notify_all();
 
     if (m_workerThread.joinable()) {
         m_workerThread.join();
     }
 
+    ++m_generation;
     ClearQueue();
 }
 
@@ -54,9 +63,9 @@ void AsyncPathManager::ClearQueue() {
 }
 
 void AsyncPathManager::ClearAndDrain() {
-    m_generation.fetch_add(1);
     {
         std::lock_guard<std::mutex> lock(m_requestMutex);
+        m_generation.fetch_add(1); // Retire the queue atomically with respect to dequeue.
         std::queue<AsyncPathRequest> empty;
         std::swap(m_requests, empty);
     }
@@ -74,6 +83,7 @@ int AsyncPathManager::EnqueueRequest(const Vector3& start, const Vector3& goal, 
 
     int taskId = m_nextTaskId++;
     AsyncPathRequest req;
+    req.generation = m_generation.load();
     req.taskId = taskId;
     req.start = start;
     req.goal = goal;
@@ -81,6 +91,10 @@ int AsyncPathManager::EnqueueRequest(const Vector3& start, const Vector3& goal, 
 
     {
         std::lock_guard<std::mutex> lock(m_requestMutex);
+#ifdef NAVMESH_HOST_PROBE
+        req.sample.queued = AsyncSample::Clock::now();
+        req.sample.depth = m_requests.size() + 1;
+#endif
         m_requests.push(req);
     }
     m_cv.notify_one();
@@ -102,10 +116,14 @@ void AsyncPathManager::WorkerLoop() {
 
             req = m_requests.front();
             m_requests.pop();
-            reqGen = m_generation.load();
+            reqGen = req.generation;
         }
 
         AsyncPathResult res;
+#ifdef NAVMESH_HOST_PROBE
+        res.sample = req.sample;
+        res.sample.started = AsyncSample::Clock::now();
+#endif
         res.taskId = req.taskId;
         res.pathId = 0;
         res.length = 0.0f;
@@ -118,7 +136,7 @@ void AsyncPathManager::WorkerLoop() {
                 NavPath path;
                 bool ok = NavPathFinder::BuildPath(
                     g_nav.GetGrid(), req.start, req.goal, path, req.flags,
-                    g_bsp.IsLoaded() ? &g_bsp : nullptr
+                    CombinedBsp()
                 );
 
                 if (ok && path.IsValid() && m_generation.load() == reqGen) {
@@ -137,14 +155,48 @@ void AsyncPathManager::WorkerLoop() {
             }
         }
 
-        if (m_generation.load() == reqGen) {
+        {
             std::lock_guard<std::mutex> lock(m_resultMutex);
-            m_completed.push_back(res);
+#ifdef NAVMESH_HOST_PROBE
+            res.sample.finished = AsyncSample::Clock::now();
+#endif
+            if (m_generation.load() == reqGen) m_completed.push_back(res);
         }
     }
 }
 
+#ifdef NAVMESH_HOST_PROBE
+namespace {
+// Only delivered results contribute. The server thread owns the aggregate.
+struct Timing {
+    size_t delivered = 0, depth = 0;
+    double queue = 0, worker = 0, delivery = 0, total = 0;
+
+    void record(const AsyncSample& s) {
+        using Millis = std::chrono::duration<double, std::milli>;
+        const auto now = AsyncSample::Clock::now();
+        ++delivered;
+        depth = (std::max)(depth, s.depth);
+        queue = (std::max)(queue, Millis(s.started - s.queued).count());
+        worker = (std::max)(worker, Millis(s.finished - s.started).count());
+        delivery = (std::max)(delivery, Millis(now - s.finished).count());
+        total = (std::max)(total, Millis(now - s.queued).count());
+    }
+} timing;
+}
+
+void AsyncPathManager::ReportTiming() {
+    std::fprintf(stderr, "[trial] async delivered=%zu depth=%zu max_ms queue=%.3f worker=%.3f delivery=%.3f total=%.3f\n",
+                 timing.delivered, timing.depth, timing.queue, timing.worker, timing.delivery, timing.total);
+    timing = {};
+}
+#endif
+
 void AsyncPathManager::ProcessCompleted() {
+    // Only the server thread dispatches. A Pawn listener may reload or poll again.
+    static bool delivering = false;
+    if (delivering) return;
+    const auto generation = m_generation.load();
     std::vector<AsyncPathResult> toProcess;
     {
         std::lock_guard<std::mutex> lock(m_resultMutex);
@@ -152,7 +204,13 @@ void AsyncPathManager::ProcessCompleted() {
         toProcess.swap(m_completed);
     }
 
+    delivering = true;
     for (const auto& res : toProcess) {
+        if (generation != m_generation.load()) break;
+#ifdef NAVMESH_HOST_PROBE
+        timing.record(res.sample);
+#endif
         DispatchAsyncPathResult(res);
     }
+    delivering = false;
 }

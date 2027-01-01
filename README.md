@@ -42,7 +42,7 @@ Compare the last returned point with the requested target before treating a rout
 | [Pawn bindings](src/amxx) | Synchronous and worker-based path requests, path handles, map queries and completion forwards |
 | [Demo plugin](scripting/navmesh_test.sma) | Map loading, manual async polling and in-game inspection commands |
 
-**Known limitations.** Check which map files are selected when game directories contain identical names. Static BSP traces and potential visibility alone cannot establish live movement clearance or actual sight. See the [loading](docs/navigation/phases/n01-loading-validation.md), [collision](docs/navigation/phases/n02-bsp-contents-collision.md) and [routing](docs/navigation/phases/n04-pathfinding-smoothing.md) plans for the proposed fixes.
+**Known limitations.** Current source builds prefer matching BSP and NAV files in one directory. See [selection rules and opt-in settings](docs/testing/stage-0-baseline.md#n12-map-selection-and-identity). Rejected BSP and NAV replacements preserve the active map. Use `nav_load_pair(name)` to publish both together. Static BSP traces and potential visibility alone cannot establish live movement clearance or actual sight. See the [loading](docs/navigation/phases/n01-loading-validation.md), [collision](docs/navigation/phases/n02-bsp-contents-collision.md) and [routing](docs/navigation/phases/n04-pathfinding-smoothing.md) plans for the proposed fixes.
 
 ## Planned work
 
@@ -155,6 +155,8 @@ Keep credentials, player identifiers and private logs out of public reports. Sha
 [Build from source](#building-from-source) · [Contribution guide](CONTRIBUTING.md) · [Pull request checklist](.github/PULL_REQUEST_TEMPLATE.md) · [Changelog](CHANGELOG.md)
 
 Read [Contributing](CONTRIBUTING.md) for review expectations, the [source layout](docs/architecture/source-layout.md) for current and proposed paths, and [testing and replay](docs/testing/testing-replay.md) for planned verification. The first development stage pairs [NPC feasibility](docs/npc/phases/00-feasibility.md) with [map validation](docs/navigation/phases/n01-loading-validation.md).
+
+Run `ctest --test-dir build -C Release --output-on-failure` after building with testing enabled. For a repeatable local run use `py scripts/test_stage0.py`. The [Stage 0 test guide](docs/testing/stage-0-automation.md) covers standalone loader tests and the experimental combined Metamod/AMXX build. The [Windows test report](docs/testing/stage-0-results.md) covers 21 isolated server scenarios, including strict map rejection, async reload and listener pause. Release builds keep manual polling by default.
 
 ## License and acknowledgments
 

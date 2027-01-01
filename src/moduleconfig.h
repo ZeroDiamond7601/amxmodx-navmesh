@@ -28,6 +28,26 @@
 #define MODULE_LIBRARY "navmesh"
 #define MODULE_LIBCLASS ""
 
+#ifdef NAVMESH_HOST_PROBE
+#define USE_METAMOD
+#define MODULE_DATE __DATE__
+#define MODULE_URL "https://github.com/ZeroDiamond7601/amxmodx-navmesh"
+#define FN_META_CAN_ATTACH CanAttachMeta
+bool CanAttachMeta();
+#define FN_META_ATTACH OnMetaAttach
+#define FN_META_DETACH OnMetaDetach
+#define FN_AMXX_PLUGINSUNLOADING OnPluginsUnloading
+#define FN_DispatchSpawn ObserveSpawn
+#define FN_DispatchTouch_Post TrialTouch
+#define FN_AddToFullPack_Post TrialPack
+#define FN_CmdStart_Post TrialCommand
+#define FN_PlayerPostThink_Post TrialPlayer
+#define FN_ClientDisconnect_Post TrialDisconnect
+#define FN_ServerActivate_Post ServerActivate_Post
+#define FN_ServerDeactivate ServerDeactivate
+#define FN_StartFrame_Post StartFrame_Post
+#endif
+
 #define FN_AMXX_ATTACH OnAmxxAttach
 #define FN_AMXX_DETACH OnAmxxDetach
 #define FN_AMXX_PLUGINSLOADED OnPluginsLoaded

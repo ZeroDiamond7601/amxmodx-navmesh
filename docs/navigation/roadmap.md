@@ -4,7 +4,7 @@ All 12 navigation phases target one Metamod-enabled AMXX module. NPC [Phase 0](.
 
 Follow the [review decisions](../architecture/architecture-review.md#navigation-correctness-decisions) and [staged implementation order](../implementation-sequence.md). Define N5 capability inputs before finalizing N4, prove local area connectivity across N3 and N7, and publish N8 geometry independently of pending N9 analysis. Run N11 compatibility fixtures and N12 baselines with each owning milestone. NPC Phase 10 repeats affected checks on the integrated package.
 
-**Status** — All 12 phases have detailed plans covering 94 milestones. Implementation and verification of the proposed changes are pending. Start with the N1 baseline and capture N12 test evidence throughout development.
+**Status** — All 12 phases have detailed plans covering 94 milestones. The seven N1 milestones have [Windows test evidence](../testing/stage-0-results.md). Keep Linux verification open and capture N12 evidence throughout development.
 
 ## Integration checkpoints
 

@@ -27,7 +27,9 @@ BSPFile::~BSPFile() {
 }
 
 void BSPFile::Unload() {
+    m_error = "";
     m_loaded = false;
+    m_source = {};
     m_mapName.clear();
     m_rawData.clear();
 
@@ -65,140 +67,40 @@ void BSPFile::Unload() {
 }
 
 bool BSPFile::Load(const std::string& filepath) {
-    Unload();
-
-    std::ifstream file(filepath, std::ios::binary | std::ios::ate);
-    if (!file.is_open()) {
-        return false;
-    }
-
-    std::streamsize fileSize = file.tellg();
-    if (fileSize < static_cast<std::streamsize>(sizeof(dheader_t))) {
-        return false;
-    }
-
-    file.seekg(0, std::ios::beg);
-    m_rawData.resize(static_cast<size_t>(fileSize));
-    if (!file.read(reinterpret_cast<char*>(m_rawData.data()), fileSize)) {
-        m_rawData.clear();
-        return false;
-    }
-
-    // Extract map name from filepath
-    size_t lastSlash = filepath.find_last_of("/\\");
-    std::string filename = (lastSlash == std::string::npos) ? filepath : filepath.substr(lastSlash + 1);
-    size_t dot = filename.find_last_of('.');
-    m_mapName = (dot == std::string::npos) ? filename : filename.substr(0, dot);
-
-    return ParseLumps(m_rawData.data(), m_rawData.size());
+    return Load(mapio::openFile(filepath));
 }
 
-bool BSPFile::LoadFromMemory(const uint8_t* data, size_t size) {
-    Unload();
-    if (!data || size < sizeof(dheader_t)) {
-        return false;
-    }
-
-    m_rawData.assign(data, data + size);
-    return ParseLumps(m_rawData.data(), m_rawData.size());
+bool BSPFile::LoadFromMemory(const uint8_t* data, size_t size, const std::string& name) try {
+    if (!data || !size || size > 128u * 1024 * 1024) return Reject("invalid BSP input size");
+    mapio::Input input;
+    input.source.origin = mapio::Origin::Memory;
+    input.source.name = name;
+    input.data.assign(data, data + size);
+    return Load(std::move(input));
+} catch (const std::bad_alloc&) {
+    return Reject("BSP allocation failed");
 }
 
-bool BSPFile::ParseLumps(const uint8_t* buffer, size_t size) {
-    if (!buffer || size < sizeof(dheader_t)) {
-        return false;
-    }
+bool BSPFile::Load(mapio::Input&& input) try {
+    if (!input || input.data.size() > 128u * 1024 * 1024) return Reject("invalid BSP input size");
+    BSPFile candidate;
+    candidate.m_rawData = std::move(input.data);
+    if (!candidate.ParseLumps(candidate.m_rawData.data(), candidate.m_rawData.size()))
+        return Reject(candidate.LastError());
+    candidate.m_source = std::move(input.source);
+    candidate.m_source.identify(candidate.m_rawData.data(), candidate.m_rawData.size(), BSP_VERSION_GOLDSRC);
+    candidate.m_mapName = candidate.m_source.name;
+    candidate.m_loaded = true;
+    return Publish(std::move(candidate));
+} catch (const std::bad_alloc&) {
+    return Reject("BSP allocation failed");
+}
 
-    const dheader_t* header = reinterpret_cast<const dheader_t*>(buffer);
-    if (header->version != BSP_VERSION_GOLDSRC) {
-        Unload();
-        return false;
-    }
-
-    #define PARSE_LUMP_SAFE(type, ptr, count, index) \
-        do { \
-            int32_t ofs = header->lumps[index].fileofs; \
-            int32_t len = header->lumps[index].filelen; \
-            if (ofs < 0 || len < 0 || static_cast<uint64_t>(ofs) + static_cast<uint64_t>(len) > size) { \
-                Unload(); \
-                return false; \
-            } \
-            ptr = reinterpret_cast<const type*>(buffer + ofs); \
-            count = len / sizeof(type); \
-        } while (0)
-
-    PARSE_LUMP_SAFE(dplane_t, m_planes, m_numPlanes, LUMP_PLANES);
-    PARSE_LUMP_SAFE(dnode_t, m_nodes, m_numNodes, LUMP_NODES);
-    PARSE_LUMP_SAFE(dclipnode_t, m_clipnodes, m_numClipnodes, LUMP_CLIPNODES);
-    PARSE_LUMP_SAFE(dleaf_t, m_leaves, m_numLeaves, LUMP_LEAVES);
-    PARSE_LUMP_SAFE(dmodel_t, m_models, m_numModels, LUMP_MODELS);
-    PARSE_LUMP_SAFE(texinfo_t, m_texinfo, m_numTexInfo, LUMP_TEXINFO);
-    PARSE_LUMP_SAFE(dface_t, m_faces, m_numFaces, LUMP_FACES);
-    PARSE_LUMP_SAFE(dvertex_t, m_vertices, m_numVertices, LUMP_VERTICES);
-    PARSE_LUMP_SAFE(dedge_t, m_edges, m_numEdges, LUMP_EDGES);
-    PARSE_LUMP_SAFE(int32_t, m_surfedges, m_numSurfEdges, LUMP_SURFEDGES);
-    PARSE_LUMP_SAFE(uint16_t, m_marksurfaces, m_numMarkSurfaces, LUMP_MARKSURFACES);
-
-    #undef PARSE_LUMP_SAFE
-
-    // Textures lump
-    m_textures.clear();
-    int32_t texOfs = header->lumps[LUMP_TEXTURES].fileofs;
-    int32_t texLen = header->lumps[LUMP_TEXTURES].filelen;
-    if (texOfs >= 0 && texLen >= static_cast<int32_t>(sizeof(int32_t)) && static_cast<uint64_t>(texOfs) + static_cast<uint64_t>(texLen) <= size) {
-        m_texlumpData = buffer + texOfs;
-        m_texlumpLen = texLen;
-        const dmiptexlump_t* miptexLump = reinterpret_cast<const dmiptexlump_t*>(buffer + texOfs);
-        int32_t numMiptex = miptexLump->nummiptex;
-        if (numMiptex > 0 && numMiptex < 65536) {
-            m_textures.reserve(static_cast<size_t>(numMiptex));
-            for (int32_t i = 0; i < numMiptex; ++i) {
-                size_t ofsPos = sizeof(int32_t) + i * sizeof(int32_t);
-                if (ofsPos + sizeof(int32_t) > static_cast<size_t>(texLen)) break;
-
-                int32_t dataOfs = miptexLump->dataofs[i];
-                BSPTextureInfo info = {};
-                if (dataOfs >= 0 && static_cast<size_t>(dataOfs + sizeof(miptex_t)) <= static_cast<size_t>(texLen)) {
-                    const miptex_t* mt = reinterpret_cast<const miptex_t*>(buffer + texOfs + dataOfs);
-                    std::strncpy(info.name, mt->name, sizeof(info.name) - 1);
-                    info.name[sizeof(info.name) - 1] = '\0';
-                    info.width = static_cast<int>(mt->width);
-                    info.height = static_cast<int>(mt->height);
-                }
-                m_textures.push_back(info);
-            }
-        }
-    }
-
-    // Visdata lump
-    int32_t visOfs = header->lumps[LUMP_VISIBILITY].fileofs;
-    int32_t visLen = header->lumps[LUMP_VISIBILITY].filelen;
-    if (visOfs >= 0 && visLen >= 0 && static_cast<uint64_t>(visOfs) + static_cast<uint64_t>(visLen) <= size) {
-        m_visdata = buffer + visOfs;
-        m_visdatalen = visLen;
-    } else {
-        m_visdata = nullptr;
-        m_visdatalen = 0;
-    }
-
-    // Lighting lump
-    int32_t lightOfs = header->lumps[LUMP_LIGHTING].fileofs;
-    int32_t lightLen = header->lumps[LUMP_LIGHTING].filelen;
-    if (lightOfs >= 0 && lightLen >= 0 && static_cast<uint64_t>(lightOfs) + static_cast<uint64_t>(lightLen) <= size) {
-        m_lightdata = buffer + lightOfs;
-        m_lightdatalen = lightLen;
-    } else {
-        m_lightdata = nullptr;
-        m_lightdatalen = 0;
-    }
-
-    // Entities lump
-    int32_t entOfs = header->lumps[LUMP_ENTITIES].fileofs;
-    int32_t entLen = header->lumps[LUMP_ENTITIES].filelen;
-    if (entOfs >= 0 && entLen > 0 && static_cast<uint64_t>(entOfs) + static_cast<uint64_t>(entLen) <= size) {
-        BSPEntityParser::Parse(reinterpret_cast<const char*>(buffer + entOfs), entLen, m_entities);
-    }
-
-    m_loaded = true;
+bool BSPFile::Publish(BSPFile&& candidate) noexcept {
+    if (&candidate == this || !candidate.m_loaded) return false;
+    // Vector move transfers the allocation backing every validated view.
+    *this = std::move(candidate);
+    candidate.Unload();
     return true;
 }
 
@@ -513,22 +415,17 @@ const texinfo_t* BSPFile::GetTexInfo(int index) const {
 }
 
 const miptex_t* BSPFile::GetMiptex(int index) const {
-    if (!m_loaded || index < 0 || !m_texlumpData || m_texlumpLen < static_cast<int32_t>(sizeof(dmiptexlump_t))) return nullptr;
-    const dmiptexlump_t* lump = reinterpret_cast<const dmiptexlump_t*>(m_texlumpData);
-    if (index >= lump->nummiptex) return nullptr;
-    int32_t dataOfs = lump->dataofs[index];
-    if (dataOfs < 0 || static_cast<size_t>(dataOfs + sizeof(miptex_t)) > static_cast<size_t>(m_texlumpLen)) return nullptr;
-    return reinterpret_cast<const miptex_t*>(m_texlumpData + dataOfs);
+    return reinterpret_cast<const miptex_t*>(GetMiptexData(index));
 }
 
 const uint8_t* BSPFile::GetMiptexData(int index, size_t* outRemaining) const {
-    if (!m_loaded || index < 0 || !m_texlumpData || m_texlumpLen < static_cast<int32_t>(sizeof(dmiptexlump_t))) return nullptr;
-    const dmiptexlump_t* lump = reinterpret_cast<const dmiptexlump_t*>(m_texlumpData);
-    if (index >= lump->nummiptex) return nullptr;
-    int32_t dataOfs = lump->dataofs[index];
-    if (dataOfs < 0 || static_cast<size_t>(dataOfs) >= static_cast<size_t>(m_texlumpLen)) return nullptr;
-    if (outRemaining) *outRemaining = static_cast<size_t>(m_texlumpLen - dataOfs);
-    return m_texlumpData + dataOfs;
+    if (outRemaining) *outRemaining = 0;
+    if (!m_loaded || !m_texlumpData || index < 0 || index >= GetTextureCount()) return nullptr;
+    int32_t offset;
+    std::memcpy(&offset, m_texlumpData + 4 + index * 4, sizeof(offset));
+    if (offset < 0) return nullptr;
+    if (outRemaining) *outRemaining = static_cast<size_t>(m_texlumpLen - offset);
+    return m_texlumpData + offset;
 }
 
 BSPMaterialType BSPFile::ClassifyMaterial(const char* textureName) {

@@ -16,7 +16,10 @@ INCLUDES = -Isrc \
            -I$(SDK_HLSDK)/dlls \
            -I$(SDK_HLSDK)/pm_shared
 
-SRC = src/bsp/bsp_entity.cpp \
+SRC = src/core/io/derived_cache.cpp \
+      src/core/io/map_source.cpp \
+      src/bsp/bsp_entity.cpp \
+      src/bsp/loading/validation.cpp \
       src/bsp/bsp_file.cpp \
       src/bsp/wad_file.cpp \
       src/nav/nav_area.cpp \
@@ -25,6 +28,7 @@ SRC = src/bsp/bsp_entity.cpp \
       src/nav/nav_file.cpp \
       src/nav/nav_generator.cpp \
       src/nav/async_pathfinder.cpp \
+      src/amxx/map_runtime.cpp \
       src/amxx/amxx_api.cpp \
       src/amxx/amxx_bsp_natives.cpp \
       src/amxx/amxx_nav_natives.cpp \
@@ -32,9 +36,16 @@ SRC = src/bsp/bsp_entity.cpp \
 
 TARGET = navmesh_amxx_i386.so
 
+ifeq ($(NAVMESH_HOST_PROBE),1)
+SRC += src/integration/engine/live_trial.cpp
+TARGET = build-probe-make/navmesh_amxx_i386.so
+CXXFLAGS += -DNAVMESH_HOST_PROBE -Isrc/integration/engine/compat
+endif
+
 all: $(TARGET)
 
 $(TARGET): $(SRC)
+	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRC) -o $(TARGET)
 
 clean:

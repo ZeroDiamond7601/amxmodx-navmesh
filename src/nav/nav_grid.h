@@ -10,6 +10,8 @@ class NavGrid {
 public:
     NavGrid();
     ~NavGrid();
+    NavGrid(NavGrid&&) noexcept = default;
+    NavGrid& operator=(NavGrid&&) noexcept = default;
 
     void Initialize(float minX, float maxX, float minY, float maxY, float cellSize = 300.0f);
     void Reset();

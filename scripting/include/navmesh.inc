@@ -673,6 +673,16 @@ native bsp_get_entity_targetname(entity_index, output[], maxlen);
  */
 native nav_load(const mapname[] = "");
 
+// One transaction, including the named BSP and its sibling NAV.
+native nav_load_pair(const mapname[]);
+// Writes last attempt, active generation, components, provenance and cache report.
+native nav_map_status(output[], maxlength);
+// 0 standalone/empty, 1 unverified, 2 compatible, 3 operator-approved.
+native nav_pair_status();
+native nav_map_generation();
+// Only in a successful path forward. Queues one reload after all listeners return.
+native nav_request_reload();
+
 /**
  * Unloads current navigation mesh and frees memory.
  *

@@ -18,7 +18,7 @@ Phase 4 delivers movement orders, view commands and attack intent. Phase 3 execu
 
 | Source | Consequence for Phase 4 |
 | --- | --- |
-| [Point queries](../../../src/bsp/bsp_file.cpp#L378) and [visibility fallback](../../../src/bsp/bsp_file.cpp#L243) | The point helpers test leaf pairs. Missing visibility data can produce a positive answer. Use potential sets to prioritize candidates and verify current sight with live traces. |
+| [Point queries](../../../src/bsp/bsp_file.cpp#L280) and [visibility fallback](../../../src/bsp/bsp_file.cpp#L145) | The point helpers test leaf pairs. Missing visibility data can produce a positive answer. Use potential sets to prioritize candidates and verify current sight with live traces. |
 | [Engine functions](../../../sdk/hlsdk/engine/eiface.h#L138) and [module hooks](../../../src/moduleconfig.h#L31) | The SDK lists sound emission and tracing functions. Verify actual event capture on the selected module configuration. Document which sounds require a game-mode adapter. |
 | [Phase 2 lifecycle](02-entity-lifecycle.md#proposed-ownership-and-state-contract) | Bind observations to an entity lifetime. Reuse of a player slot or NPC entity index must never transfer an old target, order or reservation. |
 | [Phase 3 follower](03-movement-traversal.md#proposed-controller-contract) | Supply a reachable goal and independent facing direction. Consume waiting, partial progress, traversal commitment and failure before issuing another order. |
@@ -81,7 +81,7 @@ Off uses deterministic search preferences. Observe records aggregate evidence. S
 
 ### 4.2 Acquire and lose visual contact
 
-**Relevant files** — [BSP queries](../../../src/bsp/bsp_file.cpp#L378), [engine traces](../../../sdk/hlsdk/engine/eiface.h#L140), [N9 sight checks](../../navigation/phases/n09-visibility-surface-data.md).
+**Relevant files** — [BSP queries](../../../src/bsp/bsp_file.cpp#L280), [engine traces](../../../sdk/hlsdk/engine/eiface.h#L140), [N9 sight checks](../../navigation/phases/n09-visibility-surface-data.md).
 
 - Gather nearby player and NPC candidates. Filter invalid lifetimes, inactive entities and excluded factions. Use range, horizontal and vertical view angles, stance-adjusted eyes and trusted visibility information to prioritize traces.
 - Sample head, torso and exposed body points. Skip the observer and verify which entity or obstacle the ray actually reaches. Test doors, glass, other actors, smoke supplied by the game mode and partial cover.

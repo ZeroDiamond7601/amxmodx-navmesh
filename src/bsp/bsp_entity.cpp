@@ -53,71 +53,45 @@ bool BSPEntityParser::Parse(const char* data, size_t length, std::vector<BSPEnti
     outEntities.clear();
     if (!data || length == 0) return false;
 
+    while (length && data[length - 1] == '\0') --length;
+    for (size_t j = 0; j < length; ++j) if (!data[j]) return false;
     size_t i = 0;
+    auto skip = [&]() {
+        while (i < length) {
+            if (std::isspace(static_cast<unsigned char>(data[i]))) ++i;
+            else if (i + 1 < length && data[i] == '/' && data[i + 1] == '/') {
+                while (i < length && data[i] != '\n') ++i;
+            } else break;
+        }
+    };
+    auto quoted = [&](std::string& value) {
+        skip();
+        if (i == length || data[i++] != '"') return false;
+        const size_t first = i;
+        while (i < length && data[i] != '"') ++i;
+        if (i == length) return false;
+        value.assign(data + first, i - first);
+        ++i;
+        return true;
+    };
+    std::vector<BSPEntity> parsed;
+    skip();
     while (i < length) {
-        // Skip whitespace
-        while (i < length && std::isspace(static_cast<unsigned char>(data[i]))) i++;
-        if (i >= length) break;
-
-        // Skip line comments
-        if (data[i] == '/' && i + 1 < length && data[i + 1] == '/') {
-            while (i < length && data[i] != '\n') i++;
-            continue;
+        if (data[i++] != '{' || parsed.size() >= 65536) return false;
+        BSPEntity entity;
+        skip();
+        while (i < length && data[i] != '}') {
+            std::string key, value;
+            if (!quoted(key) || !quoted(value)) return false;
+            if (key == "classname") entity.classname = value;
+            entity.keyvalues[std::move(key)] = std::move(value);
+            skip();
         }
-
-        // Entity block start '{'
-        if (data[i] == '{') {
-            i++;
-            BSPEntity ent;
-
-            while (i < length) {
-                while (i < length && std::isspace(static_cast<unsigned char>(data[i]))) i++;
-                if (i >= length) break;
-
-                if (data[i] == '}') {
-                    i++;
-                    break;
-                }
-
-                if (data[i] == '/' && i + 1 < length && data[i + 1] == '/') {
-                    while (i < length && data[i] != '\n') i++;
-                    continue;
-                }
-
-                // Read quoted key
-                if (data[i] == '"') {
-                    i++;
-                    size_t kStart = i;
-                    while (i < length && data[i] != '"') i++;
-                    std::string key(data + kStart, i - kStart);
-                    if (i < length && data[i] == '"') i++;
-
-                    // Find quoted value
-                    while (i < length && data[i] != '"' && data[i] != '}') i++;
-                    if (i < length && data[i] == '"') {
-                        i++;
-                        size_t vStart = i;
-                        while (i < length && data[i] != '"') i++;
-                        std::string value(data + vStart, i - vStart);
-                        if (i < length && data[i] == '"') i++;
-
-                        ent.keyvalues[key] = value;
-                        if (key == "classname") {
-                            ent.classname = value;
-                        }
-                    }
-                } else {
-                    i++;
-                }
-            }
-
-            if (!ent.classname.empty()) {
-                outEntities.push_back(std::move(ent));
-            }
-        } else {
-            i++;
-        }
+        if (i == length) return false;
+        ++i;
+        if (!entity.classname.empty()) parsed.push_back(std::move(entity));
+        skip();
     }
-
+    outEntities.swap(parsed);
     return true;
 }

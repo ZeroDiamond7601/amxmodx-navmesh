@@ -16,7 +16,7 @@ Provide additional scenarios for planting and defusing, hostage escort, area def
 
 | Source | Consequence |
 | --- | --- |
-| [BSP entity queries](../../../src/bsp/bsp_file.h#L52) | Class names, targets and brush models identify possible objectives. Resolve runtime entities and rules before binding a task. |
+| [BSP entity queries](../../../src/bsp/bsp_file.h#L59) | Class names, targets and brush models identify possible objectives. Resolve runtime entities and rules before binding a task. |
 | [Grenade declarations](../../../sdk/hlsdk/dlls/weapons.h#L25) and [engine traces](../../../sdk/hlsdk/engine/eiface.h#L140) | The SDK describes projectile creation and motion queries. Establish availability, ownership and callback behavior on actual server builds. |
 | [N7 interactions](../../navigation/phases/n07-runtime-obstacles.md) and [N10 reinforcement queries](../../navigation/phases/n10-tactical-queries-shared-routes.md) | Consume conditional passage checks, approach points, arrival bounds and observer vetoes. |
 | [Phase 5 outcomes](05-combat-damage-animation.md), [Phase 7 inventory](07-weapons-ranged-combat.md) and [Phase 8 squads](08-human-tactics-personalities.md) | Reuse damage ownership, resource transfer, role eligibility and task cancellation. |

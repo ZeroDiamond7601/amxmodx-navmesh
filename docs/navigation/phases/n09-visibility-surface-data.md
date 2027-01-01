@@ -18,14 +18,14 @@ N2 supplies collision and verified face identity. N9 enriches those results and 
 
 | Source | Observation and regression risk |
 | --- | --- |
-| [Leaf checks](../../../src/bsp/bsp_file.cpp#L243) and [point helpers](../../../src/bsp/bsp_file.cpp#L378) | CheckVis returns true for missing VIS, invalid leaves, same-leaf pairs and invalid offsets. Point helpers resolve two leaves and perform potential checks. No eye ray, range or sound event is required. |
-| [PVS size](../../../src/bsp/bsp_file.h#L36), [decompression](../../../src/bsp/bsp_file.cpp#L273) and [counts](../../../src/bsp/bsp_file.cpp#L361) | Row size uses all leaves. Counting maps leaf k to bit k − 1. A bad offset can fill the row with ones. A truncated stream can leave zeroed bytes and still report success. Check boundaries against [world model visleafs](../../../src/bsp/bsp_types.h#L113). |
-| [PAS expansion and pair checks](../../../src/bsp/bsp_file.cpp#L307) | DecompressPAS unions the source PVS with rows selected by that original PVS. CheckPAS separately checks intermediate leaves. Both can repeat decompression and allocation. Compare their behavior when an intermediate row is missing. |
-| [Pawn row access](../../../src/amxx/amxx_bsp_natives.cpp#L176) and [include](../../../scripting/include/navmesh.inc#L133) | The wrappers allocate a row and copy up to the requested number of bytes into cells. The include describes precomputed PAS while the implementation derives it. Changing row length or fallback semantics could affect plugins. |
-| [Face selection](../../../src/bsp/bsp_file.cpp#L871) and [texture tracing](../../../src/bsp/bsp_file.cpp#L1067) | A single node face wins immediately. Multiple candidates can fall back to the nearest centroid. A plausible texture on an adjacent face can contaminate material and light samples. |
-| [Material rules](../../../src/bsp/bsp_file.cpp#L534) and [flags](../../../src/bsp/bsp_file.cpp#L581) | Name prefixes and substring matches classify surfaces. Unmatched nonempty names fall back to concrete. Flags use the first matching texinfo record. Two faces sharing a texture can require different treatment. |
-| [Surface light](../../../src/bsp/bsp_file.cpp#L616) and [point light](../../../src/bsp/bsp_file.cpp#L731) | Face sampling projects onto a 16-unit grid, clamps coordinates and bilinearly samples one RGB plane. Missing light data can return success with white at 255. Point sampling traces the world. The face carries [four style slots](../../../src/bsp/bsp_types.h#L142). |
-| [Leaf ambient](../../../src/bsp/bsp_file.cpp#L413) and [Pawn description](../../../scripting/include/navmesh.inc#L332) | Four stored channels are exposed as lighting/audio. The accessor reads leaf bytes without sampling a lightmap. Treat channel interpretation as a separate compatibility check. |
+| [Leaf checks](../../../src/bsp/bsp_file.cpp#L145) and [point helpers](../../../src/bsp/bsp_file.cpp#L280) | CheckVis returns true for missing VIS, invalid leaves, same-leaf pairs and invalid offsets. Point helpers resolve two leaves and perform potential checks. No eye ray, range or sound event is required. |
+| [PVS size](../../../src/bsp/bsp_file.h#L43), [decompression](../../../src/bsp/bsp_file.cpp#L175) and [counts](../../../src/bsp/bsp_file.cpp#L263) | Row size uses all leaves. Counting maps leaf k to bit k − 1. A bad offset can fill the row with ones. A truncated stream can leave zeroed bytes and still report success. Check boundaries against [world model visleafs](../../../src/bsp/bsp_types.h#L113). |
+| [PAS expansion and pair checks](../../../src/bsp/bsp_file.cpp#L209) | DecompressPAS unions the source PVS with rows selected by that original PVS. CheckPAS separately checks intermediate leaves. Both can repeat decompression and allocation. Compare their behavior when an intermediate row is missing. |
+| [Pawn row access](../../../src/amxx/amxx_bsp_natives.cpp#L113) and [include](../../../scripting/include/navmesh.inc#L133) | The wrappers allocate a row and copy up to the requested number of bytes into cells. The include describes precomputed PAS while the implementation derives it. Changing row length or fallback semantics could affect plugins. |
+| [Face selection](../../../src/bsp/bsp_file.cpp#L768) and [texture tracing](../../../src/bsp/bsp_file.cpp#L964) | A single node face wins immediately. Multiple candidates can fall back to the nearest centroid. A plausible texture on an adjacent face can contaminate material and light samples. |
+| [Material rules](../../../src/bsp/bsp_file.cpp#L431) and [flags](../../../src/bsp/bsp_file.cpp#L478) | Name prefixes and substring matches classify surfaces. Unmatched nonempty names fall back to concrete. Flags use the first matching texinfo record. Two faces sharing a texture can require different treatment. |
+| [Surface light](../../../src/bsp/bsp_file.cpp#L513) and [point light](../../../src/bsp/bsp_file.cpp#L628) | Face sampling projects onto a 16-unit grid, clamps coordinates and bilinearly samples one RGB plane. Missing light data can return success with white at 255. Point sampling traces the world. The face carries [four style slots](../../../src/bsp/bsp_types.h#L142). |
+| [Leaf ambient](../../../src/bsp/bsp_file.cpp#L315) and [Pawn description](../../../scripting/include/navmesh.inc#L332) | Four stored channels are exposed as lighting/audio. The accessor reads leaf bytes without sampling a lightmap. Treat channel interpretation as a separate compatibility check. |
 
 ## Proposed query contract
 
@@ -73,7 +73,7 @@ In **observe** mode publish diagnostics only. In **shadow** compare candidate gu
 
 ### N9.2 — Specify one bounded PVS decoder
 
-**Relevant files** — [leaf lookup](../../../src/bsp/bsp_file.cpp#L205), [PVS checks](../../../src/bsp/bsp_file.cpp#L243), [row size](../../../src/bsp/bsp_file.h#L36).
+**Relevant files** — [leaf lookup](../../../src/bsp/bsp_file.cpp#L107), [PVS checks](../../../src/bsp/bsp_file.cpp#L145), [row size](../../../src/bsp/bsp_file.h#L43).
 
 - Reconcile world visleafs, total leaves, reserved leaf zero and public buffer size. Verify the first and last valid bits around 7, 8, 9, 16 and 17 visible leaves. Mask padding before counting or combining rows.
 - Distinguish absent VIS and the no-row sentinel from out-of-range offsets. Bound input and output independently. Detect dangling zero markers, zero-length runs, overlong runs and premature end of data.
@@ -83,7 +83,7 @@ In **observe** mode publish diagnostics only. In **shadow** compare candidate gu
 
 ### N9.3 — Validate derived PAS and sound estimates
 
-**Relevant files** — [PAS routines](../../../src/bsp/bsp_file.cpp#L307), [point wrappers](../../../src/amxx/amxx_bsp_natives.cpp#L138).
+**Relevant files** — [PAS routines](../../../src/bsp/bsp_file.cpp#L209), [point wrappers](../../../src/amxx/amxx_bsp_natives.cpp#L75).
 
 - Compare the existing union with independent fixture rows and engine results where available. Use the original source mask to select contributors. Test a chain where repeatedly expanding newly added bits would reach one room too far.
 - Propagate incomplete contributors. Keep verified positive evidence and mark unresolved negatives uncertain. Specify event-source and listener ordering without assuming symmetry.
@@ -104,7 +104,7 @@ In **observe** mode publish diagnostics only. In **shadow** compare candidate gu
 
 ### N9.5 — Resolve faces, coordinates and materials
 
-**Relevant files** — [face lookup](../../../src/bsp/bsp_file.cpp#L871), [material mapping](../../../src/bsp/bsp_file.cpp#L534), [WAD lookup](../../../src/bsp/wad_file.cpp#L142).
+**Relevant files** — [face lookup](../../../src/bsp/bsp_file.cpp#L768), [material mapping](../../../src/bsp/bsp_file.cpp#L431), [WAD lookup](../../../src/bsp/wad_file.cpp#L142).
 
 - Consume N2 face confidence. Check plane distance, polygon containment, signed edge order and brush-local transforms. Keep seams and invisible clip hits explicit. Project S/T with the selected face's texinfo and test negative, scaled and rotated coordinates.
 - Preserve original texture names. Define deterministic precedence for map overrides, configured material tables, built-in heuristics and unknown. Version mappings and report conflicts, missing external textures and fallback use.
@@ -114,7 +114,7 @@ In **observe** mode publish diagnostics only. In **shadow** compare candidate gu
 
 ### N9.6 — Verify lightmaps and ambient data
 
-**Relevant files** — [light sampling](../../../src/bsp/bsp_file.cpp#L616), [leaf channels](../../../src/bsp/bsp_file.cpp#L413), [Pawn light queries](../../../src/amxx/amxx_bsp_natives.cpp#L1016).
+**Relevant files** — [light sampling](../../../src/bsp/bsp_file.cpp#L513), [leaf channels](../../../src/bsp/bsp_file.cpp#L315), [Pawn light queries](../../../src/amxx/amxx_bsp_natives.cpp#L953).
 
 - Validate projected bounds, grid dimensions, offsets and full RGB spans for every active style. Test style terminators and invalid later planes. Reject off-face points before clamping numerical edge noise.
 - Compare exact corners, midpoint interpolation, negative texture origins and weighted brightness with hand-calculated samples. Keep raw RGB separate from display correction. Report static-only results when live style weights are unavailable.

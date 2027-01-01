@@ -2,7 +2,7 @@
 
 [Layered architecture](../../architecture/layered-architecture.md) · [NPC roadmap](../architecture.md#development-roadmap) · [N1 baseline](../../navigation/phases/n01-loading-validation.md) · [NPC Phase 1](01-navigation.md)
 
-**Planning only.** Run these experiments alongside the first portable navigation fixtures. The combined module is the selected architecture. This phase establishes which host hooks, entity settings and adapter paths can support it. Record observed results per server configuration before committing to controller details.
+**In progress.** The [automated trials](../../testing/stage-0-automation.md) and [Windows HLDS results](../../testing/stage-0-results.md) supersede the initial simulated baseline. See the [0.1 simulated host results and outstanding live trials](../../testing/stage-0-baseline.md#01-combined-host-probe), [0.2 entity trial](../../testing/stage-0-baseline.md#02-slot-free-entity-trial) and [0.3 model trial](../../testing/stage-0-baseline.md#03-model-trial). The Windows lab covers two waves, pause and resume of a legacy listener, async timing and strict rejection. Individual owner retirement and human trials remain open. The combined module is the selected architecture. This phase establishes which host hooks, entity settings and adapter paths can support it. Record observed results per server configuration before committing to controller details.
 
 ## Outcome
 
@@ -26,7 +26,7 @@ Start with one fully identified server configuration per platform. Record additi
 
 ### 0.1 Prove combined loading and frame ownership
 
-**Relevant files** — [module configuration](../../../src/moduleconfig.h#L24), [SDK Metamod entry](../../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L2274), [AMXX entry](../../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L2469), [frame hook table](../../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L418).
+**Relevant files** — [module configuration](../../../src/moduleconfig.h#L24), [SDK Metamod entry](../../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L2274), [AMXX entry](../../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L2473), [frame hook table](../../../sdk/amxmodx/public/sdk/amxxmodule.cpp#L418).
 
 1. Check the SDK include chain, including archtypes.h, calling conventions, hook declarations and 32-bit dependencies. Build one project target per platform through the supported build paths. Verify both host entry sets and one copy of SDK glue.
 2. Start from a clean installation. Record the actual attach order, registration window, precache window, activation, frame calls, deactivation and both detach callbacks. Associate each callback with the same runtime identity.
@@ -127,7 +127,7 @@ Start with one fully identified server configuration per platform. Record additi
 
 ### 0.11 Audit hook results with neighboring plugins
 
-**Reference** — [Hook audit](../../architecture/host-capabilities.md#hook-audit) and [existing conditional callbacks](../../../src/amxx/amxx_api.cpp#L77).
+**Reference** — [Hook audit](../../architecture/host-capabilities.md#hook-audit) and [existing conditional callbacks](../../../src/amxx/amxx_api.cpp#L188).
 
 - Compare hook exports, calling conventions, pre/post registrations and return conventions with actual invocation traces. Exercise early returns with missing world data and unavailable services.
 - Run an observer before and after the module. Reverse their order. Verify the original outcome, explicit Metamod result, one runtime and one automatic frame. Repeat partial attach, double polling and both detach orders.

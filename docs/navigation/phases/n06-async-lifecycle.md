@@ -16,13 +16,13 @@ N6 owns admission, scheduling, lifetime, cancellation, result delivery, and the 
 
 | Source | Observation and consequence |
 | --- | --- |
-| [Async records and queues](../../../src/nav/async_pathfinder.h#L12) | The request carries a task ID, endpoints, and flags. The result carries a task ID, handle, length, and success. Neither stores consumer identity or generation. One thread serves a FIFO queue and a completed vector without explicit capacity limits. |
-| [Submission and worker](../../../src/nav/async_pathfinder.cpp#L72) | The worker reads the generation when popping a request. It reads global NAV and BSP data under a job mutex and inserts successful paths into the global handle table before main-thread delivery. |
-| [Drain and publication](../../../src/nav/async_pathfinder.cpp#L56) | `ClearAndDrain` advances the generation, clears pending work, waits for the job mutex, and clears results. The worker's final generation check precedes the result lock. An old result can pass the check, pause, and be inserted after the drain. |
-| [Completion pump](../../../src/nav/async_pathfinder.cpp#L147) | `ProcessCompleted` swaps out the entire batch. It releases the result lock before calling Pawn, but a reload inside the first callback cannot clear the remaining local entries. No per-result generation check or delivery budget exists. |
+| [Async records and queues](../../../src/nav/async_pathfinder.h#L12) | The request carries a task ID, endpoints, and flags. The result carries a task ID, handle, length, and success. Requests carry the submission generation. Consumer identity remains pending. One thread serves a FIFO queue and a completed vector without explicit capacity limits. |
+| [Submission and worker](../../../src/nav/async_pathfinder.cpp#L77) | The worker uses the generation captured at submission. It reads global NAV and BSP data under a job mutex and inserts successful paths into the global handle table before main-thread delivery. |
+| [Drain and publication](../../../src/nav/async_pathfinder.cpp#L61) | `ClearAndDrain` advances the generation, clears pending work, waits for the job mutex, and clears results. The worker rechecks the generation under the result lock. |
+| [Completion pump](../../../src/nav/async_pathfinder.cpp#L153) | `ProcessCompleted` swaps out the entire batch. Delivery releases the result lock, rejects recursive polling and checks the generation before each callback. Explicit delivery budgets remain pending. |
 | [Search state](../../../src/nav/nav_path.cpp#L100) | A global mutex protects parent pointers, costs, and markers written on shared areas. Adding workers without N4 isolation would still serialize search. |
-| [Module callbacks](../../../src/amxx/amxx_api.cpp#L12) and [configuration](../../../src/moduleconfig.h#L31) | Attach registers forwards and starts the worker. Plugin lifecycle callbacks clear handles. Detach joins the worker. Frame and server hooks are conditional on Metamod. The current module configuration declares AMXX callbacks only. |
-| [NAV replacement](../../../src/amxx/amxx_nav_natives.cpp#L60) and [BSP replacement](../../../src/amxx/amxx_bsp_natives.cpp#L70) | Both drain before loading. NAV replacement clears handles. BSP replacement can rebuild ladder objects without equivalent path invalidation. [Segments](../../../src/nav/nav_types.h#L150) can hold raw area and ladder pointers. |
+| [Module callbacks](../../../src/amxx/amxx_api.cpp#L65) and [configuration](../../../src/moduleconfig.h#L31) | Attach starts the worker and detach joins it. Both register forwards when plugins load. The combined probe uses the post-frame hook while active. |
+| [NAV replacement](../../../src/amxx/amxx_nav_natives.cpp#L7) and [BSP replacement](../../../src/amxx/amxx_bsp_natives.cpp#L9) | Both loaders validate before draining and invalidating handles. [Segments](../../../src/nav/nav_types.h#L150) can hold raw area and ladder pointers. |
 | [Demo plugin](../../../scripting/navmesh_test.sma#L68) and [public API](../../../scripting/include/navmesh.inc#L891) | The demo polls every frame, tracks only task IDs below 256, and destroys successful paths even when it has no tracked player. Multiple plugins listening to the global forward can therefore interfere with ownership. |
 
 ## Proposed request contract
@@ -84,7 +84,7 @@ On disconnect, stop capture and invalidate unfinished session work before slot r
 
 ### N6.2 — Introduce bounded admission and consumer identities
 
-**Relevant files:** [request records](../../../src/nav/async_pathfinder.h), [Pawn submission](../../../src/amxx/amxx_nav_natives.cpp#L543), [N4 results](n04-pathfinding-smoothing.md#proposed-route-contract).
+**Relevant files:** [request records](../../../src/nav/async_pathfinder.h), [Pawn submission](../../../src/amxx/amxx_nav_natives.cpp#L464), [N4 results](n04-pathfinding-smoothing.md#proposed-route-contract).
 
 - Admit each ticket against one coherent snapshot while the service is accepting work. Validate endpoints, flags, owner, and profile before consuming capacity. Stamp the generation at submission.
 - Bound pending jobs, in-flight scratch memory, completion bytes, live handles, and retained map snapshots. Reserve delivery capacity for accepted requests or define a bounded failure record. Never let a worker block shutdown waiting for the main thread to free a completion slot.
@@ -95,7 +95,7 @@ On disconnect, stop capture and invalidate unfinished session work before slot r
 
 ### N6.3 — Isolate workers and make cancellation cooperative
 
-**Relevant files:** [worker loop](../../../src/nav/async_pathfinder.cpp#L91), [A* implementation](../../../src/nav/nav_path.cpp#L88), [N4 work sequence](n04-pathfinding-smoothing.md#work-sequence).
+**Relevant files:** [worker loop](../../../src/nav/async_pathfinder.cpp#L97), [A* implementation](../../../src/nav/nav_path.cpp#L88), [N4 work sequence](n04-pathfinding-smoothing.md#work-sequence).
 
 1. Keep a single worker until N4's private search state and immutable map lifetime are proven. Separate computation from AMXX globals, callback functions, and the path handle table.
 2. Have workers produce owned route data plus identity, outcome, and timings. Copy stable IDs and action data or retain a bounded snapshot reference until conversion. Do not return pointers into retired areas or ladders.
@@ -118,7 +118,7 @@ On disconnect, stop capture and invalidate unfinished session work before slot r
 
 ### N6.5 — Publish handles and deliver callbacks safely
 
-**Relevant files:** [completion pump](../../../src/nav/async_pathfinder.cpp#L147), [forward dispatch](../../../src/amxx/amxx_api.cpp#L65), [demo handler](../../../scripting/navmesh_test.sma#L87), [handle operations](../../../src/amxx/amxx_nav_natives.cpp#L696).
+**Relevant files:** [completion pump](../../../src/nav/async_pathfinder.cpp#L153), [forward dispatch](../../../src/amxx/amxx_api.cpp#L129), [demo handler](../../../scripting/navmesh_test.sma#L87), [handle operations](../../../src/amxx/amxx_nav_natives.cpp#L617).
 
 1. Use the Metamod frame hook as the automatic main-thread delivery owner. Route legacy `nav_process_async` through the same guarded queue and budget. Treat missing automatic delivery as a failed live integration check.
 2. Guard against recursive polling. Multiple callers in one frame share the same delivery budget. Defer new work submitted by a listener to a later pump. Never dispatch with a service or path lock held.
@@ -130,7 +130,7 @@ On disconnect, stop capture and invalidate unfinished session work before slot r
 
 ### N6.6 — Coordinate replacement, unload, and shutdown
 
-**Relevant files:** [N1 publication plan](n01-loading-validation.md#work-sequence), [NAV natives](../../../src/amxx/amxx_nav_natives.cpp#L43), [BSP natives](../../../src/amxx/amxx_bsp_natives.cpp#L49), [module configuration](../../../src/moduleconfig.h#L31).
+**Relevant files:** [N1 publication plan](n01-loading-validation.md#work-sequence), [NAV natives](../../../src/amxx/amxx_nav_natives.cpp#L7), [BSP natives](../../../src/amxx/amxx_bsp_natives.cpp#L9), [module configuration](../../../src/moduleconfig.h#L31).
 
 | Event | Required behavior |
 | --- | --- |

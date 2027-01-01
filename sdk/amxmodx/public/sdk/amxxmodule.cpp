@@ -2281,6 +2281,10 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 		LOG_ERROR(PLID, "Meta_Attach called with null pMGlobals");
 		return(FALSE);
 	}
+#ifdef FN_META_CAN_ATTACH
+	// Allow a combined module to reject a second hook table before changing host pointers.
+	if (!FN_META_CAN_ATTACH()) return FALSE;
+#endif
 	gpMetaGlobals=pMGlobals;
 	if(!pFunctionTable) {
 		LOG_ERROR(PLID, "Meta_Attach called with null pFunctionTable");

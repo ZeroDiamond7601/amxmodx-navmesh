@@ -16,13 +16,13 @@ A point ray can pass through a vent while a standing walker cannot. N2 must expl
 
 | Source | Observation and consequence |
 | --- | --- |
-| [BSPFile::GetLeafIDAtPoint and GetContents](../../../src/bsp/bsp_file.cpp#L205) | Leaf lookup starts at node zero. Contents lookup starts at the world point root but indexes clipnodes. A negative point-tree child identifies a leaf, while a negative clipnode child encodes contents. The two queries can disagree. |
-| [TraceNodeRecursive and TraceClipnodeRecursive](../../../src/bsp/bsp_file.cpp#L898) | A solid terminal returns immediately. Neither routine populates the solid-state flags. Invalid indices and depth exhaustion can return the same boolean as a clear trace. |
-| [TraceWorld and TraceModel](../../../src/bsp/bsp_file.cpp#L1023) | Output initialization follows some early returns. A short point probe near a hull endpoint can replace the reported hit plane when looking for a texture. Model selection alone carries no live transform. |
-| [FindFaceOnNode](../../../src/bsp/bsp_file.cpp#L871) | A single face is accepted directly. Multiple faces can fall back to the nearest centroid. These shortcuts can assign a plausible but unverified texture or light sample. |
-| [GetGround](../../../src/bsp/bsp_file.cpp#L1087) | The method tries the requested hull, then potentially a crouching hull and a point. A positive fraction is required. The returned endpoint does not identify the successful hull or distinguish its origin from floor contact. |
+| [BSPFile::GetLeafIDAtPoint and GetContents](../../../src/bsp/bsp_file.cpp#L107) | Leaf lookup starts at node zero. Contents lookup starts at the world point root but indexes clipnodes. A negative point-tree child identifies a leaf, while a negative clipnode child encodes contents. The two queries can disagree. |
+| [TraceNodeRecursive and TraceClipnodeRecursive](../../../src/bsp/bsp_file.cpp#L796) | A solid terminal returns immediately. Neither routine populates the solid-state flags. Invalid indices and depth exhaustion can return the same boolean as a clear trace. |
+| [TraceWorld and TraceModel](../../../src/bsp/bsp_file.cpp#L920) | Output initialization follows some early returns. A short point probe near a hull endpoint can replace the reported hit plane when looking for a texture. Model selection alone carries no live transform. |
+| [FindFaceOnNode](../../../src/bsp/bsp_file.cpp#L768) | A single face is accepted directly. Multiple faces can fall back to the nearest centroid. These shortcuts can assign a plausible but unverified texture or light sample. |
+| [GetGround](../../../src/bsp/bsp_file.cpp#L983) | The method tries the requested hull, then potentially a crouching hull and a point. A positive fraction is required. The returned endpoint does not identify the successful hull or distinguish its origin from floor contact. |
 | [NAV generator](../../../src/nav/nav_generator.cpp#L399) and [path smoothing](../../../src/nav/nav_path.cpp#L242) | Generation can accept feet and waist rays after hull checks fail. Flood fill also traces selected brush models. Smoothing uses an elevated point ray and accepts fractions of at least 0.99. These checks cannot establish full-body clearance. |
-| [Pawn bindings](../../../src/amxx/amxx_bsp_natives.cpp#L338) and [public include](../../../scripting/include/navmesh.inc#L213) | Line and hull calls report a hit boolean. The existing `_ex` forms add texture output. They do not expose a complete trace status, fraction, or solid flags. |
+| [Pawn bindings](../../../src/amxx/amxx_bsp_natives.cpp#L275) and [public include](../../../scripting/include/navmesh.inc#L213) | Line and hull calls report a hit boolean. The existing `_ex` forms add texture output. They do not expose a complete trace status, fraction, or solid flags. |
 
 ## Proposed query contract
 
@@ -55,7 +55,7 @@ For embedded starts, measure the engine's fraction and endpoint conventions rath
 
 ### N2.2 — Correct point contents and bound traversal
 
-**Relevant files:** [BSP records and contents](../../../src/bsp/bsp_types.h), [point queries](../../../src/bsp/bsp_file.cpp#L205), [leaf contents](../../../src/bsp/bsp_file.cpp#L408).
+**Relevant files:** [BSP records and contents](../../../src/bsp/bsp_types.h), [point queries](../../../src/bsp/bsp_file.cpp#L107), [leaf contents](../../../src/bsp/bsp_file.cpp#L310).
 
 - Resolve point queries from the requested model's point root. Walk BSP nodes, decode negative children as leaf indices, validate the final index, then read the leaf's contents. Share this logic between world leaf and point-contents queries.
 - Keep hull occupancy on the selected clipnode tree. Decode its terminal contents directly. Check every root, child, plane, finite coordinate, and traversal budget even for post-load queries.
@@ -66,7 +66,7 @@ For embedded starts, measure the engine's fraction and endpoint conventions rath
 
 ### N2.3 — Reconstruct reliable point and hull sweeps
 
-**Relevant files:** [BSPTraceResult](../../../src/bsp/bsp_types.h#L156), [recursive traces](../../../src/bsp/bsp_file.cpp#L898), [TraceModel](../../../src/bsp/bsp_file.cpp#L1043).
+**Relevant files:** [BSPTraceResult](../../../src/bsp/bsp_types.h#L156), [recursive traces](../../../src/bsp/bsp_file.cpp#L796), [TraceModel](../../../src/bsp/bsp_file.cpp#L940).
 
 1. Initialize results before validation. Distinguish invalid requests, clear traversal, and collision internally. Verify that requesting no output structure gives the same hit decision as requesting full details.
 2. Track initial occupancy, whether any open interval was visited, and the first blocking entry. Continue far enough to distinguish a solid start that exits from full containment. Include a start-inside, exit, and re-entry case.
@@ -78,7 +78,7 @@ For embedded starts, measure the engine's fraction and endpoint conventions rath
 
 ### N2.4 — Separate world, brush, and surface results
 
-**Relevant files:** [TraceWorld](../../../src/bsp/bsp_file.cpp#L1023), [face selection](../../../src/bsp/bsp_file.cpp#L871), [BSP entity parsing](../../../src/bsp/bsp_entity.cpp), [flood-fill brush scan](../../../src/nav/nav_generator.cpp#L744).
+**Relevant files:** [TraceWorld](../../../src/bsp/bsp_file.cpp#L920), [face selection](../../../src/bsp/bsp_file.cpp#L768), [BSP entity parsing](../../../src/bsp/bsp_entity.cpp), [flood-fill brush scan](../../../src/nav/nav_generator.cpp#L744).
 
 - Define three explicit static queries: world model only, one selected brush model, and world plus a caller-approved set of static brushes. Record the winning model and fraction. Resolve ties deterministically and combine occupancy flags across candidates.
 - Verify model coordinates, pivot, origin, and transform against a known translated and rotated brush. Transform hits back to query space. Test point and hull behavior separately. Mark unsupported poses unavailable if parity cannot be established. Do not treat a trigger or a movable door as permanent floor by default.
@@ -89,7 +89,7 @@ For embedded starts, measure the engine's fraction and endpoint conventions rath
 
 ### N2.5 — Define strict ground, clearance, and direct travel queries
 
-**Relevant files:** [GetGround](../../../src/bsp/bsp_file.cpp#L1087), [generator movement checks](../../../src/nav/nav_generator.cpp#L421), [NPC placement contract](../../npc/phases/02-entity-lifecycle.md#work-sequence).
+**Relevant files:** [GetGround](../../../src/bsp/bsp_file.cpp#L983), [generator movement checks](../../../src/nav/nav_generator.cpp#L421), [NPC placement contract](../../npc/phases/02-entity-lifecycle.md#work-sequence).
 
 - Accept an explicit body origin or foot position and convert once. Return floor height, supported origin, drop distance, normal, slope, and hull used. Test already-grounded positions separately from starts inside the floor.
 - Add strict occupancy, standing, crouching, ceiling, and clearance checks. A standing test fails in a crouch-only vent. An optional diagnostic may report that crouching succeeds. Keep any legacy fallback confined to its documented wrapper.

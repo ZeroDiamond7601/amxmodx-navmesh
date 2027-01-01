@@ -4,7 +4,7 @@ One Metamod-enabled AMXX module hosts NPC Core alongside navigation and learning
 
 Use the [review register](../architecture/architecture-review.md) and [implementation sequence](../implementation-sequence.md) to coordinate all 11 NPC phases with navigation. Verify the [engine adapter](../architecture/engine-integration.md) and [actor lifecycle](../architecture/system-ownership.md) first. Apply the [movement](movement-simulation.md), [combat](combat-integration.md) and [ability](abilities.md) contracts under the [shared scheduler](../runtime/simulation-scheduling.md). Use [replay evidence](../testing/testing-replay.md) for parity and capacity decisions.
 
-**Status** — Design proposal only. The first playable target is a melee zombie that hunts human players in CS 1.6 without consuming a player slot. All NPC components, files, APIs, and settings described here are proposed.
+**Status** — [Phase 0 trials](../testing/stage-0-results.md) are in progress. The first playable target is a melee zombie that hunts human players in CS 1.6 without consuming a player slot. The opt-in probes exercise host capabilities. The gameplay runtime and its public NPC API remain planned.
 
 ## First playable goal and capability gates
 

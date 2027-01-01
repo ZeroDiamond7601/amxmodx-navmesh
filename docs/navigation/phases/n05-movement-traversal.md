@@ -22,9 +22,9 @@ For each directed crossing, N5 answers four questions. Can this profile cross? W
 | [Full generation](../../../src/nav/nav_generator.cpp#L370) and [seeded fill](../../../src/nav/nav_generator.cpp#L815) | Full sampling considers rises up to the jump limit. Seeded fill searches upward using the step limit. The two paths use different low-ceiling thresholds, fixed hull offsets, and feet/waist rays after a failed sweep. Connecting sampled points does not prove an executable jump. |
 | [Drop generation](../../../src/nav/nav_generator.cpp#L534) and [path search](../../../src/nav/nav_path.cpp#L145) | The generator looks for a lower area and adds directional adjacency. A* excludes center rises above 58 and drops beyond 200, and penalizes rises above 18. A slope or offset ledge can have a different height change at the actual crossing. |
 | [Area flags and traversal values](../../../src/nav/nav_types.h#L23) | Direction, ladder up/down, and jump share a traversal enum. Crouch, jump, precise, and no-jump are area attributes. The current search records a direction as the parent transition and does not expand explicit ladder edges. |
-| [Ladder builder](../../../src/nav/nav_file.cpp#L407) and [ladder records](../../../src/nav/nav_types.h#L129) | The builder derives endpoints from brush bounds, selects north or east from the longer axis, and looks for a nearest area within 200 units at each end. Side and rear fields exist but are not populated. A nearby floor may be behind a wall. |
+| [Ladder builder](../../../src/nav/nav_file.cpp#L496) and [ladder records](../../../src/nav/nav_types.h#L129) | The builder derives endpoints from brush bounds, selects north or east from the longer axis, and looks for a nearest area within 200 units at each end. Side and rear fields exist but are not populated. A nearby floor may be behind a wall. |
 | [Path construction](../../../src/nav/nav_path.cpp#L221) and [segment storage](../../../src/nav/nav_types.h#L150) | Segments hold an area, traversal value, position, and optional ladder pointer. Non-cardinal reconstruction falls back to the area center. It cannot express run-up, takeoff, posture changes, or recovery. |
-| [Pawn include](../../../scripting/include/navmesh.inc#L860) and [native implementation](../../../src/amxx/amxx_nav_natives.cpp#L634) | Ladder queries expose geometry. The path accessor returns one traversal value. Invalid access can return zero, also the value for north. A richer query needs separate validity and action information. |
+| [Pawn include](../../../scripting/include/navmesh.inc#L860) and [native implementation](../../../src/amxx/amxx_nav_natives.cpp#L555) | Ladder queries expose geometry. The path accessor returns one traversal value. Invalid access can return zero, also the value for north. A richer query needs separate validity and action information. |
 
 ## Proposed movement contract
 
@@ -119,7 +119,7 @@ N5 uses synthetic summaries and replay fixtures only. L1 and L3 own capture and 
 
 ### N5.5 — Resolve ladder faces, mounts, and dismounts
 
-**Relevant files:** [BuildLadders](../../../src/nav/nav_file.cpp#L407), [NavLadder](../../../src/nav/nav_types.h#L129), [ZBot reference review](../reference-improvements.md#route-details-and-traversal).
+**Relevant files:** [BuildLadders](../../../src/nav/nav_file.cpp#L496), [NavLadder](../../../src/nav/nav_types.h#L129), [ZBot reference review](../reference-improvements.md#route-details-and-traversal).
 
 - Require a ready grid and compatible BSP for provisional binding. Require a verified pair before strict traversal. Validate the brush model reference, pose, dimensions, and accessible faces. Use surrounding solids and hull probes to distinguish opposite sides. Treat uncertain orientation as unverified.
 - Search for supported lower approaches and forward, left, right, and rear upper exits. Reject a floor behind a wall, behind a blocked lip, or on the wrong vertical layer. Keep separate exit identities and eliminate duplicate candidates.
